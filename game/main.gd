@@ -242,6 +242,8 @@ func _ready() -> void:
 	Economy.ability_upgraded.connect(_mark_dirty.unbind(1))
 	Economy.ability_used.connect(_on_ability_used)
 	_mine_view.dynamite_exploded.connect(func(_at: Vector2) -> void: Audio.play_sfx("dynamite"))
+	_mine_view.biome_rock_exploded.connect(func() -> void: Audio.play_sfx("dynamite"))
+	_mine_view.biome_rock_landed.connect(func() -> void: Audio.play_sfx("crit"))
 	Economy.offline_progress.connect(_show_offline_notice)
 	# Guardado del navegador: la copia de la partida y sus avisos.
 	_options.restore_code_entered.connect(_on_restore_code)
@@ -448,7 +450,8 @@ func _refresh_depth() -> void:
 		_next_biome_label.text = "» %s · %s m" % [Economy.biome_name(next), NumberFormat.format_number(Economy.next_biome_depth())]
 	else:
 		_next_biome_label.text = "¡Fondo!"
-	# Bajar a un bioma más profundo es una novedad: el piso y la roca se funden al nuevo, sale un cartel y suena.
+	# Bajar a un bioma más profundo es una novedad: el piso se funde al nuevo, la roca vieja explota y cae la nueva,
+	# sale un cartel y suena.
 	# Abrir el juego o volver a la superficie cambia sin ceremonia. El director de música sigue al bioma siempre.
 	var biome: int = Economy.biome_index()
 	var deeper: bool = _shown_biome >= 0 and biome > _shown_biome

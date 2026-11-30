@@ -37,7 +37,7 @@ func _set_run_gold(run_gold: float) -> void:
 
 
 func _test_biome_crossfade() -> void:
-	_section("Cambio de bioma: el piso y la roca se funden al nuevo")
+	_section("Cambio de bioma: el piso se funde, la roca vieja explota y cae la nueva")
 	_economy.reset()
 	await _set_run_gold(0.0)
 	await _wait(0.2)
@@ -50,17 +50,16 @@ func _test_biome_crossfade() -> void:
 	_check(rock.texture.resource_path.ends_with("rock_rock.png"), "la roca ya es la de Roca")
 	var blend: float = float(mine.get("biome_blend"))
 	_check(blend < 1.0, "pero se funde: el piso nuevo aparece de a poco (%.2f)" % blend)
-	var old_rock: TextureRect = rock.get_node_or_null("OldRock") as TextureRect
-	_check(old_rock != null and old_rock.texture.resource_path.ends_with("rock_earth.png"), "y la roca de Tierra se desvanece encima de la nueva")
-	if old_rock != null:
-		_check(old_rock.size.is_equal_approx(rock.size) and old_rock.position.is_zero_approx(), "tapándola justo")
-		_check_eq(old_rock.mouse_filter, Control.MOUSE_FILTER_IGNORE, "sin comer toques")
-		var alpha: float = old_rock.modulate.a
-		await _wait(0.2)
-		_check(is_instance_valid(old_rock) and old_rock.modulate.a < alpha, "cada vez más transparente")
-	await _wait(1.0)
-	_check_near(float(mine.get("biome_blend")), 1.0, "al rato el fundido termina", 1e-6)
-	_check(rock.get_node_or_null("OldRock") == null, "y la roca vieja se va")
+	_check_eq(int(mine.get("rock_explosions")), 1, "la roca vieja explota")
+	_check(rock.modulate.a < 0.01, "y no queda roca hasta que cae la nueva")
+	_check(rock.get_node_or_null("OldRock") == null, "(ya no hay roca vieja fundiéndose)")
+	await _wait(0.4)
+	_check(rock.modulate.a > 0.99, "la nueva aparece")
+	_check(float(mine.get("rock_drop")) > 0.0 or int(mine.get("rock_landings")) == 1, "cayendo desde arriba")
+	await _wait(0.6)
+	_check_eq(int(mine.get("rock_landings")), 1, "toca el piso una vez")
+	_check_near(float(mine.get("rock_drop")), 0.0, "y queda apoyada en su lugar", 1e-3)
+	_check_near(float(mine.get("biome_blend")), 1.0, "al rato el fundido del piso termina", 1e-6)
 
 
 func _test_biome_banner() -> void:
@@ -124,7 +123,7 @@ func _test_offline_welcome() -> void:
 	root.get_node("Audio").sfx_played.connect(record)
 	_economy.reset()
 	_economy.owned[0] = 10
-	_economy.apply_offline(11520.0) # 3 h 12 min con 10 oro/s -> 6.900 de oro (al 5% desde el minuto 2)
+	_economy.apply_offline(11520.0) # 3 h 12 min con 10 oro/s -> 4.620 de oro (al 3% desde el minuto 2)
 	await process_frame
 	_check(modal.visible, "aparece el aviso de vuelta")
 	var counter: Label = modal.get("counter_label") as Label
@@ -134,7 +133,7 @@ func _test_offline_welcome() -> void:
 	_check(heard.has("coins"), "que suena")
 	if counter == null or coins == null:
 		return
-	_check(counter.text != "+6.90K", "el contador arranca de abajo (%s)" % counter.text)
+	_check(counter.text != "+4.62K", "el contador arranca de abajo (%s)" % counter.text)
 	var panel: Control = modal.find_children("*", "PanelContainer", true, false)[0] as Control
 	_check(coins.get_index() < panel.get_parent().get_index(), "caen detrás del cartel (se lee igual)")
 	var seen: Dictionary = {}
@@ -143,7 +142,7 @@ func _test_offline_welcome() -> void:
 		await process_frame
 		seen[counter.text] = true
 	_check(seen.size() >= 4, "va subiendo de a poco (%d valores)" % seen.size())
-	_check_eq(counter.text, "+6.90K", "y termina en lo que juntó la cuadrilla")
+	_check_eq(counter.text, "+4.62K", "y termina en lo que juntó la cuadrilla")
 	(modal.get("confirm_button") as Button).pressed.emit()
 	await process_frame
 	_check(not modal.visible, "se cierra con el botón")

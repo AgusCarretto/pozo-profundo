@@ -16,7 +16,7 @@
 		{ "cat": "Profundidad", "name": "Hace calor", "desc": "Llegá a Magma", "tier": "medio", "stat": "record_depth", "target": 300 },
 		{ "cat": "Profundidad", "name": "Mirar al Abismo", "desc": "Llegá al Abismo", "tier": "dificil", "stat": "record_depth", "target": 400 },
 		{ "cat": "Profundidad", "name": "Sin fondo", "desc": "450 m", "tier": "dificil", "stat": "record_depth", "target": 450 },
-		{ "cat": "Profundidad", "name": "Medio kilómetro", "desc": "500 m", "tier": "dificil", "stat": "record_depth", "target": 500 },
+		{ "cat": "Profundidad", "name": "Medio kilómetro", "desc": "Llegá a las Ruinas (500 m)", "tier": "dificil", "stat": "record_depth", "target": 500 },
 		{ "cat": "Profundidad", "name": "Donde no llega el eco", "desc": "550 m", "tier": "epico", "stat": "record_depth", "target": 550 },
 		{ "cat": "Profundidad", "name": "El corazón del mundo", "desc": "570 m", "tier": "epico", "stat": "record_depth", "target": 570 },
 

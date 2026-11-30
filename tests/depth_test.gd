@@ -273,11 +273,11 @@ func _test_real_balance_file() -> void:
 	var e: EconomyScript = EconomyScript.new()
 	_nodes.append(e)
 	_check_eq(e.load_balance_file("res://data/balance.json"), true, "carga el balance real (%s)" % e.last_error)
-	_check_eq(e.biome_count(), 5, "5 biomas")
+	_check_eq(e.biome_count(), 7, "7 biomas")
 	var names: Array[String] = []
 	for index: int in range(e.biome_count()):
 		names.append(e.biome_name(index))
-	_check_eq(names, ["Tierra", "Roca", "Cristal", "Magma", "Abismo"] as Array[String], "Tierra, Roca, Cristal, Magma, Abismo (en ese orden)")
+	_check_eq(names, ["Tierra", "Roca", "Cristal", "Magma", "Abismo", "Ruinas", "Núcleo"] as Array[String], "Tierra, Roca, Cristal, Magma, Abismo, Ruinas, Núcleo (en ese orden)")
 	e.run_gold = 8.0
 	_check_near(e.depth(), 15.0, "con el balance real: 8 de oro ganado -> 15 m")
 	e.run_gold = 8.4e6
@@ -285,3 +285,9 @@ func _test_real_balance_file() -> void:
 	e.run_gold = 8.6e8
 	_check_eq(e.biome_name(e.biome_index()), "Abismo", "y con 860M a Abismo (400 m)")
 	_check_near(e.multiplier, 5.0625, "con el multiplicador x1.5^4 = x5.0625")
+	e.run_gold = 9.0e10
+	_check_eq(e.biome_name(e.biome_index()), "Ruinas", "con 90B, a las Ruinas (500 m)")
+	_check_near(e.multiplier, 5.0625, "que no pagan más que el Abismo (tope mult_max_index)")
+	e.run_gold = 1.0e13
+	_check_eq(e.biome_name(e.biome_index()), "Núcleo", "con 10T, al Núcleo (600 m)")
+	_check_near(e.multiplier, 5.0625, "tampoco el Núcleo")

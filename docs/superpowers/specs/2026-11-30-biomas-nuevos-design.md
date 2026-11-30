@@ -1,6 +1,6 @@
 # Biomas nuevos, roca que explota, AFK más bajo y pico/dinamita más notorios (v0.7.4 o v0.8)
 
-Estado: ideas acordadas el 2026-11-30, pendientes de hacer en otra sesión. Lo marcado **(abierto)** se confirma con Agus antes de construir.
+Estado: **hecho** (2026-11-30, v0.7.4 sin publicar). Nombres: Ruinas y Núcleo. Pico: +3% del oro/s por nivel.
 
 ## Por qué
 Los testers piden más mapas: pasando los 400 m todo es Abismo, y la partida llega a ~580–635 m. Además el AFK sigue pagando demasiado, y mejorar el pico o la dinamita casi no se nota.

@@ -130,7 +130,7 @@ const T_CLEAR: Color = Color(0.0, 0.0, 0.0, 0.0)
 func _test_every_biome_has_art() -> void:
 	_section("Cada bioma del balance tiene arte")
 	var ids: Array[String] = _balance_biome_ids()
-	_check_eq(ids.size(), 5, "el balance tiene 5 biomas")
+	_check_eq(ids.size(), 7, "el balance tiene 7 biomas")
 	for id: String in ids:
 		_check(BiomePalette.BY_ID.has(id), "'%s' tiene colores en game/biome_palette.gd" % id)
 		_check(FileAccess.file_exists(GENERATED_DIR + "rock_%s.png" % id), "'%s' tiene su roca (rock_%s.png)" % [id, id])
@@ -212,13 +212,13 @@ func _test_biomes_look_different() -> void:
 			for j: int in range(i):
 				if _same_pixels(images[i], images[j]):
 					all_different = false
-		_check(all_different, "los 5 '%s*' son distintos entre sí" % prefix)
+		_check(all_different, "los %d '%s*' son distintos entre sí" % [images.size(), prefix])
 	# Los colores base de cada bioma también (si dos biomas comparten fondo y roca no se nota el cambio).
 	var bases: Dictionary = {}
 	for id: String in BiomePalette.IDS:
 		var colors: Dictionary = BiomePalette.of(id)
 		bases["%s|%s" % [colors["bg"].to_html(), colors["rock"].to_html()]] = true
-	_check_eq(bases.size(), 5, "no hay dos biomas con el mismo par fondo + roca")
+	_check_eq(bases.size(), BiomePalette.IDS.size(), "no hay dos biomas con el mismo par fondo + roca")
 	_check_eq(BiomePalette.of("no_existe"), BiomePalette.of("earth"), "un bioma desconocido usa los colores de Tierra")
 
 

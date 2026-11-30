@@ -393,7 +393,7 @@ func _test_hud(packed: PackedScene) -> void:
 	await process_frame
 	_check_eq(_label_in(scene, "MultLabel").text, "×%.2f" % _economy.multiplier, "el multiplicador incluye la reliquia nueva (%s)" % _label_in(scene, "MultLabel").text)
 
-	_economy.run_gold = 1.8e8 # Abismo
+	_economy.run_gold = 1.0e30 # el último bioma
 	_economy.gold_changed.emit(_economy.gold)
 	await process_frame
 	_check_near(bar.value, 1.0, "en el último bioma la barra está llena", 1e-9)
@@ -586,6 +586,7 @@ func _test_mine_view(packed: PackedScene) -> void:
 	_economy.reset()
 	await process_frame
 	_check_eq(mine.biome_id, "earth", "al volver a la superficie vuelve el bioma Tierra")
+	mine.call("clear_effects") # la sacudida de la última roca que explotó
 
 	# la cuadrilla: mineros alrededor (hasta 8), el taladro y el gólem solo cuando se compran
 	var miners: Array = mine.miner_sprites

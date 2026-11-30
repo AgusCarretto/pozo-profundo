@@ -18,6 +18,9 @@ const STAR_TEXTURE: Texture2D = preload("res://assets/particles/particle_pack/st
 
 ## Explotó un cartucho de dinamita en t (coordenadas de la mina). main.gd le pone el sonido.
 signal dynamite_exploded(at: Vector2)
+## La roca del bioma anterior explotó (cambio de bioma) y la nueva tocó el piso: main.gd pone los sonidos.
+signal biome_rock_exploded
+signal biome_rock_landed
 
 const SPRITE_DIR: String = "res://assets/sprites/generated/"
 const DEFAULT_BIOME: String = "earth"
@@ -138,9 +141,19 @@ const TOAST_FONT_MIN: int = 22
 ## Ancho que ocupan arriba a la derecha los botones del costado (main.tscn, SideBar: 100 px más sus márgenes).
 const SIDE_COLUMN_WIDTH: float = 116.0
 
-## Cambio de bioma: el piso y la roca nuevos aparecen fundiéndose sobre los viejos en BIOME_FADE_TIME. Un cartel
+## Cambio de bioma: el piso nuevo se funde sobre el viejo en BIOME_FADE_TIME. La roca vieja explota (astillas
+## de su bioma, destello y sacudida fuerte) y, tras BIOME_GAP sin roca, cae la nueva desde BIOME_DROP_HEIGHT
+## en BIOME_DROP_TIME, se aplasta contra el piso y rebota una sola vez (BIOME_BOUNCE): pesa. Un cartel
 ## pasajero (no modal) anuncia el bioma: entra creciendo, queda BANNER_TIME y se desvanece.
 const BIOME_FADE_TIME: float = 0.9
+const BIOME_GAP: float = 0.3
+const BIOME_DROP_HEIGHT: float = 700.0
+const BIOME_DROP_TIME: float = 0.32
+const BIOME_BOUNCE: float = 18.0
+const BIOME_BOUNCE_TIME: float = 0.2
+const BIOME_BLAST_AMOUNT: int = 36
+const BIOME_BLAST_SHAKE: float = 4.0
+const BIOME_LAND_SHAKE: float = 2.0
 const BANNER_TIME: float = 1.6
 const BANNER_HEIGHT_SHARE: float = 0.3
 
@@ -215,6 +228,9 @@ var vibrations: int = 0
 var gem_bursts: int = 0
 ## Cuántas veces explotó la dinamita (para los tests).
 var explosions: int = 0
+## Cuántas veces explotó la roca y cayó la nueva al bajar de bioma (para los tests).
+var rock_explosions: int = 0
+var rock_landings: int = 0
 ## Los dos que tiran la dinamita; se ven cuando la habilidad está comprada.
 var dynamiter_sprites: Array[TextureRect] = []
 ## Cuántos cofres cayeron (para los tests).
@@ -234,6 +250,11 @@ var _unit: float = 1.0
 ## Dónde va cada sprite sin sacudida (lo calcula _layout).
 var _base_positions: Dictionary = {}
 var _squash_tween: Tween
+## Cuánto más arriba está la roca mientras cae la de un bioma nuevo (px de pantalla; 0 = apoyada).
+var rock_drop: float = 0.0
+var _rock_tween: Tween
+## Emisor propio de la explosión de la roca: lleva las astillas del bioma viejo aunque los otros ya cambiaron.
+var _blast_emitter: CPUParticles2D
 var _shake_tween: Tween
 var _shake_direction: Vector2 = Vector2.RIGHT
 ## Fuerza de la sacudida en curso (1 = un golpe normal).
@@ -302,6 +323,8 @@ func _ready() -> void:
 		_chip_emitters.append(_make_emitter("Chips%d" % index, null, true))
 	for index: int in range(GEM_EMITTERS):
 		_gem_emitters.append(_make_emitter("Gems%d" % index, gem_texture, false))
+	_blast_emitter = _make_emitter("BiomeBlast", null, true)
+	_blast_emitter.spread = 180.0
 	_apply_particle_amounts()
 	for index: int in range(ORBIT_RUNES_MAX):
 		_make_orbit_rune(index)
@@ -355,24 +378,19 @@ func _shake_step(progress: float) -> void:
 func _apply_shake() -> void:
 	for sprite: Variant in _base_positions:
 		(sprite as Control).position = _base_positions[sprite] + shake_offset
+	if _base_positions.has(_rock):
+		_rock.position.y -= rock_drop
 	queue_redraw()
 
 
 # --- Cambio de bioma ---------------------------------------------------------
 
-## Guarda el piso y la roca de ahora para fundirlos con los del bioma nuevo.
+## Guarda el piso de ahora para fundirlo con el del bioma nuevo y hace explotar la roca vieja.
 func _start_biome_fade() -> void:
 	_finish_biome_fade()
 	_old_backdrop_texture = _backdrop_texture
 	_old_backdrop_color = backdrop_color
-	var old_rock: TextureRect = TextureRect.new()
-	old_rock.name = "OldRock"
-	old_rock.texture = _rock.texture
-	old_rock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	old_rock.stretch_mode = TextureRect.STRETCH_SCALE
-	old_rock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rock.add_child(old_rock)
-	old_rock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_explode_rock()
 	biome_blend = 0.0
 	_biome_tween = create_tween()
 	_biome_tween.tween_method(_set_biome_blend, 0.0, 1.0, BIOME_FADE_TIME).set_trans(Tween.TRANS_SINE)
@@ -381,9 +399,6 @@ func _start_biome_fade() -> void:
 
 func _set_biome_blend(value: float) -> void:
 	biome_blend = value
-	var old_rock: TextureRect = _rock.get_node_or_null("OldRock") as TextureRect
-	if old_rock != null:
-		old_rock.modulate.a = 1.0 - value
 	queue_redraw()
 
 
@@ -393,12 +408,73 @@ func _finish_biome_fade() -> void:
 	_biome_tween = null
 	biome_blend = 1.0
 	_old_backdrop_texture = null
-	if _rock != null:
-		var old_rock: Node = _rock.get_node_or_null("OldRock")
-		if old_rock != null:
-			_rock.remove_child(old_rock)
-			old_rock.queue_free()
 	queue_redraw()
+
+
+## La roca vieja revienta: astillas de su bioma para todos lados, destello y sacudida fuerte; queda invisible
+## (se puede seguir golpeando: el botón de la roca no cambia) hasta que cae la nueva (_drop_rock).
+func _explode_rock() -> void:
+	_stop_rock_drop()
+	var rock_rect: Rect2 = Rect2(_base_positions.get(_rock, _rock.position), _rock.size)
+	var center: Vector2 = rock_rect.get_center()
+	_blast_emitter.texture = load(SPRITE_DIR + "chips_%s.png" % biome_id) as Texture2D
+	_blast_emitter.amount = BIOME_BLAST_AMOUNT / 2 if reduce_effects else BIOME_BLAST_AMOUNT
+	_fire(_blast_emitter, center, rock_rect.size * 0.3, Vector2.UP)
+	_blast_emitter.scale_amount_min = CHIP_SCALE * 1.5 * _unit
+	_blast_emitter.scale_amount_max = CHIP_SCALE * 1.5 * _unit
+	_rock.modulate.a = 0.0
+	rock_explosions += 1
+	if not reduce_effects:
+		_flash_glow(center)
+		_shake_force = BIOME_BLAST_SHAKE
+		_shake()
+		vibrations += 1
+		platform.vibrate(VIBRATION_MS * 3)
+	biome_rock_exploded.emit()
+	_rock_tween = create_tween()
+	_rock_tween.tween_interval(BIOME_GAP)
+	_rock_tween.tween_callback(_drop_rock)
+
+
+## La roca nueva cae desde arriba, se aplasta al tocar el piso (polvo de su bioma, sacudida chica) y rebota una vez.
+func _drop_rock() -> void:
+	rock_drop = BIOME_DROP_HEIGHT * _unit
+	_rock.modulate.a = 1.0
+	_apply_shake()
+	_rock_tween = create_tween()
+	_rock_tween.tween_method(_set_rock_drop, rock_drop, 0.0, BIOME_DROP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_rock_tween.tween_callback(_land_rock)
+	_rock_tween.tween_method(_set_rock_drop, 0.0, BIOME_BOUNCE * _unit, BIOME_BOUNCE_TIME * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_rock_tween.tween_method(_set_rock_drop, BIOME_BOUNCE * _unit, 0.0, BIOME_BOUNCE_TIME * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _land_rock() -> void:
+	_squash_rock()
+	_burst_particles()
+	rock_landings += 1
+	if not reduce_effects:
+		_shake_force = BIOME_LAND_SHAKE
+		_shake()
+		vibrations += 1
+		platform.vibrate(VIBRATION_MS)
+	biome_rock_landed.emit()
+
+
+func _set_rock_drop(value: float) -> void:
+	rock_drop = value
+	_apply_shake()
+
+
+## Deja la roca quieta y visible en su lugar (corta una caída a medias).
+func _stop_rock_drop() -> void:
+	if _rock_tween != null and _rock_tween.is_valid():
+		_rock_tween.kill()
+	_rock_tween = null
+	rock_drop = 0.0
+	if _rock != null:
+		_rock.modulate.a = 1.0
+		if _base_positions.has(_rock):
+			_apply_shake()
 
 
 ## Cartel pasajero (no modal) en el medio de la mina: `title` grande y `subtitle` en `color`. Entra creciendo y
@@ -633,7 +709,8 @@ func clear_effects() -> void:
 		dynamiter.texture = load(SPRITE_DIR + "dynamiter_idle.png") as Texture2D
 	# Apagar un emisor no saca las partículas que ya están en el aire: se oculta, y el próximo disparo (_fire) lo
 	# reinicia y lo vuelve a mostrar.
-	for emitter: CPUParticles2D in _chip_emitters + _gem_emitters:
+	_stop_rock_drop()
+	for emitter: CPUParticles2D in _chip_emitters + _gem_emitters + [_blast_emitter]:
 		emitter.emitting = false
 		emitter.visible = false
 	for tween: Tween in [_squash_tween, _shake_tween]:
@@ -921,9 +998,9 @@ func _notification(what: int) -> void:
 		_layout()
 
 
-## Cambia el piso y la roca por los del bioma `id` (uno desconocido usa los de Tierra). Con `animate`, los nuevos
-## se funden sobre los viejos (bajar a un bioma nuevo); si no, el cambio es inmediato (abrir el juego, volver a
-## la superficie).
+## Cambia el piso y la roca por los del bioma `id` (uno desconocido usa los de Tierra). Con `animate` (bajar a un
+## bioma nuevo), el piso nuevo se funde sobre el viejo, la roca vieja explota y cae la nueva; si no, el cambio es
+## inmediato (abrir el juego, volver a la superficie).
 func show_biome(id: String, animate: bool = false) -> void:
 	var known: String = id if BiomePalette.BY_ID.has(id) else DEFAULT_BIOME
 	if known == biome_id:
@@ -933,6 +1010,7 @@ func show_biome(id: String, animate: bool = false) -> void:
 		_start_biome_fade()
 	else:
 		_finish_biome_fade()
+		_stop_rock_drop()
 	biome_id = known
 	backdrop_color = BiomePalette.of(known)["bg"]
 	if _rock != null:

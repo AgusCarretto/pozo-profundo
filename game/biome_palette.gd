@@ -48,10 +48,24 @@ const BY_ID: Dictionary = {
 		"accent": Palette.PINK,
 		"rune": Palette.PINK, "rune_light": Palette.AQUA,
 	},
+	"ruins": { # templo hundido: piedra con musgo y glifos de oro
+		"rock_light": Palette.MINT, "rock": Palette.GREEN, "rock_dark": Palette.NAVY,
+		"vein": Palette.GOLD, "vein_light": Palette.YELLOW,
+		"bg": Palette.SLATE, "bg_dark": Palette.NAVY, "bg_light": Palette.GREEN, "bg_spark": Palette.ORANGE,
+		"accent": Palette.GOLD, # no verde: el verde es "se puede comprar"
+		"rune": Palette.GOLD, "rune_light": Palette.MINT,
+	},
+	"core": { # el corazón del mundo: roca dorada al rojo, grietas de luz blanca
+		"rock_light": Palette.YELLOW, "rock": Palette.GOLD, "rock_dark": Palette.TERRA,
+		"vein": Palette.FROST, "vein_light": Palette.WHITE,
+		"bg": Palette.MAROON, "bg_dark": Palette.OUTLINE, "bg_light": Palette.ORANGE, "bg_spark": Palette.SALMON,
+		"accent": Palette.ORANGE,
+		"rune": Palette.YELLOW, "rune_light": Palette.WHITE,
+	},
 }
 
 ## Los ids de los biomas, en orden (el mismo que data/balance.json).
-const IDS: Array[String] = ["earth", "rock", "crystal", "magma", "abyss"]
+const IDS: Array[String] = ["earth", "rock", "crystal", "magma", "abyss", "ruins", "core"]
 
 
 ## Colores del bioma `id`; si no se conoce, los de Tierra.

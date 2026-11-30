@@ -97,6 +97,9 @@ var _depth: Dictionary = {}
 var _biomes: Array[Dictionary] = []
 var _biome_meters_each: float = 0.0
 var _biome_growth: float = 1.0
+## Desde qué bioma (índice) el multiplicador deja de crecer (-1 = sin tope): los biomas más hondos cambian el
+## paisaje y la música pero pagan como el del tope (biomes.mult_max_index).
+var _biome_mult_cap: int = -1
 var _loot_hit_chance: float = 0.0
 var _loot_second_chance: float = 0.0
 ## Rarezas de los cofres: {id, name, weight, seconds, hits, relics}. Vacía = no hay botín.
@@ -238,10 +241,12 @@ func load_balance(balance: Dictionary) -> bool:
 	_biomes = []
 	_biome_meters_each = 0.0
 	_biome_growth = 1.0
+	_biome_mult_cap = -1
 	if not (parsed_biomes as Dictionary).is_empty():
 		_biomes.assign(parsed_biomes["list"])
 		_biome_meters_each = parsed_biomes["meters_each"]
 		_biome_growth = parsed_biomes["mult_growth"]
+		_biome_mult_cap = int(_number((balance["biomes"] as Dictionary).get("mult_max_index", -1.0), -1.0))
 	_rarities = []
 	_rarity_weights = []
 	_loot_hit_chance = 0.0
@@ -417,7 +422,10 @@ func max_biome() -> int:
 func biome_multiplier() -> float:
 	if _biomes.is_empty():
 		return 1.0
-	return EconomyMath.biome_multiplier(biome_index(), _biome_growth)
+	var index: int = biome_index()
+	if _biome_mult_cap >= 0:
+		index = mini(index, _biome_mult_cap)
+	return EconomyMath.biome_multiplier(index, _biome_growth)
 
 
 # --- Botín -------------------------------------------------------------------

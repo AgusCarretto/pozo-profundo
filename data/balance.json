@@ -42,12 +42,15 @@
 	"biomes": {
 		"meters_each": 100,
 		"mult_growth": 1.5,
+		"mult_max_index": 4,
 		"list": [
 			{ "id": "earth", "name": "Tierra" },
 			{ "id": "rock", "name": "Roca" },
 			{ "id": "crystal", "name": "Cristal" },
 			{ "id": "magma", "name": "Magma" },
-			{ "id": "abyss", "name": "Abismo" }
+			{ "id": "abyss", "name": "Abismo" },
+			{ "id": "ruins", "name": "Ruinas" },
+			{ "id": "core", "name": "Núcleo" }
 		]
 	},
 	"loot": {

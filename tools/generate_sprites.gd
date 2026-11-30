@@ -146,6 +146,13 @@ const CRACKS: Dictionary = {
 		[Vector2i(8, 10), Vector2i(10, 11), Vector2i(12, 11)],
 		[Vector2i(10, 6), Vector2i(11, 4), Vector2i(12, 3)],
 	],
+	"core": [ # grietas de luz que salen del centro para todos lados
+		[Vector2i(7, 7), Vector2i(8, 5), Vector2i(7, 3)],
+		[Vector2i(7, 7), Vector2i(10, 6), Vector2i(13, 7)],
+		[Vector2i(7, 7), Vector2i(9, 9), Vector2i(10, 12)],
+		[Vector2i(7, 7), Vector2i(5, 9), Vector2i(4, 12)],
+		[Vector2i(7, 7), Vector2i(4, 6), Vector2i(2, 8)],
+	],
 }
 
 
@@ -224,6 +231,25 @@ func _veins(id: String) -> Array[String]:
 				"................",
 				"................",
 			]
+		"ruins": # glifos tallados en oro (marcos y espirales)
+			return [
+				"................",
+				"................",
+				"................",
+				"................",
+				"....wvvw..wvw...",
+				"....v..v..v.....",
+				"....vvvv..vwv...",
+				"................",
+				"..wv.....wvvw...",
+				"...v.....v......",
+				"..vv.....vwvw...",
+				"................",
+				"................",
+				"................",
+				"................",
+				"................",
+			]
 		"abyss": # vetas y ojos que brillan
 			return [
 				"................",
@@ -291,6 +317,14 @@ func _background(id: String) -> Image:
 				_crack_walk(img, rng, colors["bg_light"], 14)
 			_scatter(img, rng, [DOT], colors["bg_spark"], 5)
 			_scatter(img, rng, PAIRS, colors["bg_spark"], 1)
+		"ruins": # baldosas grises de un templo, con musgo y algún glifo de oro
+			_flagstones(img, colors)
+			_scatter(img, rng, CLUMPS, colors["bg_light"], 3)
+			_scatter(img, rng, [DOT], colors["bg_spark"], 2)
+		"core": # piso al rojo con fisuras encendidas y chispas
+			for walk: int in range(4):
+				_crack_walk(img, rng, colors["bg_light"], 12)
+			_scatter(img, rng, [DOT], colors["bg_spark"], 6)
 		"abyss": # penumbra con manchas y motas
 			_scatter(img, rng, CLUMPS, colors["bg_dark"], 6)
 			_scatter(img, rng, PAIRS, colors["bg_light"], 4)
