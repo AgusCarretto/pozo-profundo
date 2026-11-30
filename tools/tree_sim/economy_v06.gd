@@ -182,6 +182,7 @@ func load_balance(balance: Dictionary) -> bool:
 		if value < 0.0 or (value == 0.0 and key != "passive_share"):
 			return _fail("pick.%s es inválido" % key)
 		parsed_pick[key] = value
+	parsed_pick["passive_share_per_level"] = maxf(0.0, _number((raw_pick as Dictionary).get("passive_share_per_level", 0.0), 0.0))
 
 	var parsed_crit: Variant = _read_numbers(balance, "crit", ["multiplier"], ["chance"])
 	if parsed_crit == null:

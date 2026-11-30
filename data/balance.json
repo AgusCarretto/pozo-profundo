@@ -19,7 +19,7 @@
 		"power_base": 2,
 		"cost_base": 150,
 		"cost_growth": 12,
-		"passive_share": 0.06
+		"passive_share": 0.06, "passive_share_per_level": 0.03
 	},
 	"crit": {
 		"chance": 0.08,
@@ -78,7 +78,7 @@
 	"offline": {
 		"max_hours": 8,
 		"away_seconds": 120,
-		"efficiency": 0.05
+		"efficiency": 0.03
 	},
 	"frenzy": {
 		"hits_per_second": 4,

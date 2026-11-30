@@ -34,7 +34,7 @@ func _balance(without: Array[String] = ["loot"]) -> Dictionary:
 	balance["tap"] = { "max_hits": 6, "window_seconds": 1 }
 	balance["crit"] = { "chance": 0.0, "multiplier": 2 }
 	balance["frenzy"] = { "hits_per_second": 4, "enter_seconds": 2, "exit_seconds": 3, "window_seconds": 1 }
-	balance["offline"] = { "max_hours": 8, "away_seconds": 120, "efficiency": 0.05 }
+	balance["offline"] = { "max_hours": 8, "away_seconds": 120, "efficiency": 0.03 }
 	return balance
 
 
@@ -238,9 +238,9 @@ func _test_offline_effects() -> void:
 	var e: EconomyScript = _make()
 	e.resets = 1
 	e.owned[0] = 100
-	_check_near(e.offline_efficiency(), 0.05, "base 5%")
+	_check_near(e.offline_efficiency(), 0.03, "base 3%")
 	_light(e, ["core", "t_vigilia", "t_noche"])
-	_check_near(e.offline_efficiency(), 0.12, "Vigilia 3: 12%")
+	_check_near(e.offline_efficiency(), 0.07, "Vigilia 3: 7%")
 	_check_near(e.offline_max_seconds(), 12.0 * 3600.0, "Turno noche 2: 12 h")
 	e.run_gold = 0.0
 	var plain: float = float(e.apply_offline(3600.0)["gold"]) / e.relic_multiplier()

@@ -271,6 +271,10 @@ func load_balance(balance: Dictionary) -> bool:
 		if value < 0.0 or (value == 0.0 and key != "passive_share"):
 			return _fail("pick.%s es inválido" % key)
 		parsed_pick[key] = value
+	var per_level: float = _number((raw_pick as Dictionary).get("passive_share_per_level", 0.0), -1.0)
+	if per_level < 0.0:
+		return _fail("pick.passive_share_per_level es inválido")
+	parsed_pick["passive_share_per_level"] = per_level
 
 	var parsed_crit: Variant = _read_numbers(balance, "crit", ["multiplier"], ["chance"])
 	if parsed_crit == null:
@@ -1237,9 +1241,16 @@ func _queue_offline_notice(report: Dictionary) -> void:
 
 # --- Golpe y pico ------------------------------------------------------------
 
-func hit_value() -> float:
-	var value: float = EconomyMath.hit_value(pick_level, _pick["power_base"], multiplier, gold_per_second(), float(_pick["passive_share"]) + _tree_add("hit_share"))
+## Lo que vale un golpe normal (sin crítico) con el pico en `level` (por defecto, el actual).
+func hit_value(level: int = pick_level) -> float:
+	var value: float = EconomyMath.hit_value(level, _pick["power_base"], multiplier, gold_per_second(), pick_passive_share(level) + _tree_add("hit_share"))
 	return value * (1.0 + _tree_add("hit")) * _tree_mul("hit_mul")
+
+
+## Qué parte del oro/s suma cada golpe por el pico (sin el árbol): crece con cada nivel, así mejorarlo se nota
+## también cuando la cuadrilla ya produce mucho.
+func pick_passive_share(level: int = pick_level) -> float:
+	return float(_pick["passive_share"]) + float(_pick.get("passive_share_per_level", 0.0)) * level
 
 
 func crit_chance() -> float:

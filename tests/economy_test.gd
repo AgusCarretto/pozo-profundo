@@ -594,7 +594,7 @@ func _test_real_balance_file() -> void:
 	_check_eq(e.pick_cost(), 1800.0, "y la segunda mejora cuesta 150 x 12")
 	_check_near(e.hit_value(), 2.0, "un golpe en nivel 1 sigue valiendo 2")
 	e.owned[1] = 1
-	_check_near(e.hit_value(), 2.0 + 0.06 * 5.0, "más el 6% del oro/s: la cuadrilla rinde menos pero el golpe no")
+	_check_near(e.hit_value(), 2.0 + (0.06 + 0.03) * 5.0, "más el 6% del oro/s y 3% por nivel de pico: la cuadrilla rinde menos pero el golpe no")
 	e.owned[1] = 0
 	e.pick_level = 0
 	_check_eq(e.load_balance_file("res://data/no_existe.json"), false, "un archivo inexistente devuelve false")

@@ -111,7 +111,7 @@ Ritmo (v0.6, aprobado): primera bajada a 300 m en **~29 min** jugando a 3 golpes
 - Costo de comprar k unidades: `c * 1.15^n * (1.15^k - 1) / 0.15`
 - **Hitos** (`milestones`): con 25, 50 y 100 unidades ese generador produce el doble cada vez (×2, ×4, ×8). La tarjeta muestra "Nv 21/25 · 42/s"; al llegar, aviso en la mina, sonido y aspecto nuevo.
 - **Generadores ocultos**: cada uno es "???" (ícono en silueta) hasta comprar el anterior. Lo revelado se guarda y sigue visible después de volver a la superficie; empezar de cero lo oculta. La regla vive en `Economy.is_generator_revealed`; quien impide comprarlo es la tarjeta.
-- Pico: golpe = `2^nivel * mult + 6% del oro/s`; costo = `150 * 12^nivel`
+- Pico: golpe = `2^nivel * mult + (6% + 3% × nivel) del oro/s` (`passive_share_per_level`, desde v0.7.4: así cada nivel se nota también con mucha cuadrilla); costo = `150 * 12^nivel`. La tarjeta muestra "Golpe ahora » próximo nivel". Con eso la primera bajada a 3 golpes/s bajó de 28:44 a 25:21 y los golpes pasaron del 11% al 26% del oro.
 - **Críticos** (`crit`): 8% de chance, el golpe vale ×2. Número grande y naranja, gemas, más sacudida y sonido propio.
 - Profundidad: `15 * log2(1 + oroDeEstaPartida / 8)` metros; bioma nuevo cada **100 m** (Magma a los 300, Abismo a los 400); multiplicador de bioma `1.5^índice`
   - `oroDeEstaPartida` es el oro *ganado* en la partida (gastar no te hace retroceder). Pasado Abismo se queda en Abismo.
@@ -129,7 +129,7 @@ Ritmo (v0.6, aprobado): primera bajada a 300 m en **~29 min** jugando a 3 golpes
   - Suman (`1 + 0.25 * reliquias`). Volver a la superficie pide confirmación y reinicia oro, cuadrilla, pico y profundidad; las reliquias (también las de cofres) se conservan.
 - Multiplicador final de oro: `bioma × (1 + 0.25 × reliquias)` (los hitos multiplican solo a su generador).
 - Frenesí (solo música, no da oro): 4 golpes en el último segundo, sostenido 2 s, lo prende; 3 s sin ese ritmo lo apagan (`frenzy` en balance.json).
-- Progreso offline: hasta 8 horas. (Con el árbol, v0.7: eficiencia base 5% en lugar de 25%.)
+- Progreso offline: hasta 8 horas. (Con el árbol, v0.7: eficiencia base 5% en lugar de 25%; desde v0.7.4, 3%, y Vigilia 4/5/7%.)
   - La frontera es `offline.away_seconds` = 120. Pestaña oculta o app en segundo plano **menos de 2 min: juego activo** (producción normal, puede salir un cofre, sin aviso). **2 min o más: AFK**: los primeros 2 min pagan completo y el resto al **25%** (`offline.efficiency`), con la producción de hoy, sin sortear cofres, y avisa al volver. Es continuo a propósito: volver a los 2:01 no paga menos que a los 1:59. Cerrar y reabrir usa la misma cuenta. El tiempo fuera se mide con el reloj monotónico y, de respaldo, la hora de pared (`Economy.tick_realtime`).
 - **Partidas anteriores a v0.5** (sección `legacy` = las reglas viejas; `balance_version` en el guardado): reciben las reliquias que ya tenían ganadas y vuelven a la superficie, con un aviso. También al restaurar un código viejo.
 

@@ -258,7 +258,7 @@ func _base_output(index: int) -> float:
 
 func hit_value() -> float:
 	var power: float = pow(_pick["power_base"], pick_level) + add("hit_flat")
-	var share: float = _pick["passive_share"] + add("hit_share")
+	var share: float = _pick["passive_share"] + _pick.get("passive_share_per_level", 0.0) * pick_level + add("hit_share")
 	return (power * multiplier + share * gold_per_second()) * (1.0 + add("hit")) * mul("hit_mul")
 
 

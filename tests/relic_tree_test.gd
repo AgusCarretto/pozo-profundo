@@ -136,7 +136,7 @@ func _test_effects() -> void:
 	_buy(tree, "c_capataz", 2)
 	_check_near(tree.add("crew"), 0.10, "Capataz 2: +10%")
 	_buy(tree, "t_vigilia", 3)
-	_check_near(tree.value("offline_eff", 0.05), 0.12, "Vigilia 3: AFK al 12%")
+	_check_near(tree.value("offline_eff", 0.03), 0.07, "Vigilia 3: AFK al 7%")
 	_buy(tree, "c_contrato")
 	_buy(tree, "c_bolsa", 3)
 	_check_eq(tree.value("carry_gold_seconds", 0.0), 40.0, "Bolsa 3: 40 s")

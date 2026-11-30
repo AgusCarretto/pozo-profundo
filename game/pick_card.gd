@@ -12,12 +12,12 @@ func setup() -> void:
 	refresh()
 
 
-## Actualiza el nivel, el golpe y el precio según Economy.
+## Actualiza el nivel, el golpe (el de ahora » el del próximo nivel, para que se vea cuánto suma) y el precio.
 func refresh() -> void:
 	var cost: float = Economy.pick_cost()
 	show_offer(
 		"Pico  nivel %d" % Economy.pick_level,
-		"Golpe %s" % NumberFormat.format_number(Economy.hit_value()),
+		"Golpe %s » %s" % [NumberFormat.format_number(Economy.hit_value()), NumberFormat.format_number(Economy.hit_value(Economy.pick_level + 1))],
 		NumberFormat.format_cost(cost),
 		cost <= Economy.gold)
 
