@@ -132,11 +132,11 @@ func _test_book() -> void:
 	_check(_book().visible, "se abre desde Reliquias")
 	_check(not (_scene.get_node("%RelicsPanel") as Control).visible, "y cierra ese cartel")
 	var rows: int = _book().find_children("Row_*", "", true, false).size()
-	_check_eq(rows, 70, "están los 70")
+	_check_eq(rows, _economy.achievements.ids().size(), "están todos")
 	var all: String = _texts(_book())
-	for category: String in ["Golpes", "Profundidad", "Cofres", "Cuadrilla", "Resets", "Frenesí y dinamita", "Árbol", "Secretos"]:
+	for category: String in ["Golpes", "Profundidad", "Cofres", "Cuadrilla", "Resets", "Frenesí y dinamita", "Árbol", "Leyenda", "Secretos"]:
 		_check(all.contains(category), "categoría %s" % category)
-	_check(all.contains("1 de 70"), "cuántos llevás (%s)" % all.left(80))
+	_check(all.contains("1 de 92"), "cuántos llevás (%s)" % all.left(80))
 	_check(all.contains("2 fragmentos"), "y los fragmentos")
 	_check(_texts(_row("hits_1000")).contains("342 / 1.000 golpes"), "progreso (%s)" % _texts(_row("hits_1000")))
 	_check(_texts(_row("hits_100")).contains("Conseguido"), "el que ya está (%s)" % _texts(_row("hits_100")))

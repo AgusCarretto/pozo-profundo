@@ -1,0 +1,18 @@
+{
+	"per_day": 3,
+	"reward_fragments": 4,
+	"all_done_bonus": 8,
+	"pool": [
+		{ "id": "hits", "stat": "hits", "target": 1500, "text": "Dale %s golpes a la roca" },
+		{ "id": "crits", "stat": "crits", "target": 120, "text": "Acertá %s críticos" },
+		{ "id": "chests", "stat": "chests", "target": 12, "text": "Abrí %s cofres" },
+		{ "id": "chest_rare", "stat": "chest_rare", "target": 2, "text": "Encontrá %s cofres Raros" },
+		{ "id": "dynamite", "stat": "dynamite", "target": 8, "text": "Usá la dinamita %s veces", "requires": { "dynamite": 1 } },
+		{ "id": "active", "stat": "active_seconds", "target": 900, "text": "Picá %s minutos" },
+		{ "id": "frenzy", "stat": "frenzy_seconds", "target": 90, "text": "Pasá %s segundos en frenesí" },
+		{ "id": "bought", "stat": "bought", "target": 100, "text": "Contratá %s trabajadores" },
+		{ "id": "pick", "stat": "pick_ups", "target": 6, "text": "Mejorá el pico %s veces" },
+		{ "id": "reset", "stat": "resets", "target": 1, "text": "Volvé a la superficie", "requires": { "resets": 1 } },
+		{ "id": "stars", "stat": "stars_bought", "target": 2, "text": "Comprá %s niveles en el árbol", "requires": { "resets": 1 } }
+	]
+}

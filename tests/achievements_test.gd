@@ -24,7 +24,7 @@ func _make() -> Achievements:
 func _test_data() -> void:
 	_section("Datos")
 	var list: Achievements = _make()
-	_check_eq(list.ids().size(), 70, "70 logros")
+	_check_eq(list.ids().size(), 92, "92 logros (70 de v0.7 y 22 de v0.8)")
 	var seen: Dictionary = {}
 	var fragments: int = 0
 	var secrets: int = 0
@@ -34,10 +34,10 @@ func _test_data() -> void:
 		fragments += list.fragments_for(id)
 		secrets += int(list.is_secret(id))
 		_check(str(entry["name"]) != "" and str(entry["desc"]) != "" and str(entry["cat"]) != "" and float(entry["target"]) > 0.0 and str(entry["stat"]) != "", "%s está completo" % id)
-	_check_eq(seen.size(), 70, "ids únicos")
-	_check_eq(fragments, 630, "630 fragmentos en total")
+	_check_eq(seen.size(), 92, "ids únicos")
+	_check_eq(fragments, 827, "827 fragmentos en total (630 de v0.7)")
 	_check_eq(secrets, 8, "8 secretos")
-	_check_eq(list.categories().size(), 8, "8 categorías")
+	_check_eq(list.categories().size(), 9, "9 categorías (Leyenda es nueva)")
 
 
 ## El juego pide lo mismo que se simuló (los que el simulador estimaba por día ahora tienen su contador).

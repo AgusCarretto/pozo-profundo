@@ -100,6 +100,11 @@ func value(stat: String, values: Dictionary) -> float:
 	return float(values.get(stat, _counters.get(stat, 0.0)))
 
 
+## Una copia de los contadores que se llevan acá.
+func counters() -> Dictionary:
+	return _counters.duplicate()
+
+
 func add(stat: String, amount: float = 1.0) -> void:
 	if amount > 0.0 and is_finite(amount):
 		_counters[stat] = float(_counters.get(stat, 0.0)) + amount

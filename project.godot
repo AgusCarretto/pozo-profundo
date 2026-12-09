@@ -25,6 +25,7 @@ Settings="*res://core/settings.gd"
 Audio="*res://core/audio.gd"
 Economy="*res://core/economy.gd"
 Analytics="*res://core/analytics.gd"
+Leaderboard="*res://core/leaderboard.gd"
 
 [debug]
 

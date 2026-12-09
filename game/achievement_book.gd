@@ -26,12 +26,13 @@ const UNITS: Dictionary = {
 	"max_miner": "Mineros", "max_steam_drill": "Taladros", "max_mole": "Topos", "max_stone_golem": "Gólems",
 	"max_rune_excavator": "Excavadoras", "max_abyss_worm": "Gusanos", "resets": "vueltas", "best_reset": "reliquias",
 	"dynamite": "usos", "stars": "estrellas", "keystones": "piedras", "gear_opens": "toques", "mute_cycles": "veces",
-	"loot_views": "veces",
+	"loot_views": "veces", "missions_done": "misiones", "daily_streak": "días", "legend_points": "puntos",
+	"bought": "trabajadores", "max_pick": "nivel", "max_ability": "nivel",
 }
 ## Estos se miden en segundos y se muestran como minutos:segundos.
 const MINUTE_STATS: Array[String] = ["frenzy_best"]
 ## Este se mide en segundos y se muestra en horas.
-const HOUR_STATS: Array[String] = ["max_away"]
+const HOUR_STATS: Array[String] = ["max_away", "play_seconds"]
 
 var _summary: Label
 var _scroll: ScrollContainer
