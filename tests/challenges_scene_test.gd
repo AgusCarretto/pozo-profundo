@@ -94,6 +94,7 @@ func _test_name() -> void:
 	(_find("Tab_ranking") as Button).pressed.emit()
 	await _frames()
 	_check_eq(_view().call("current_tab"), "ranking", "pestaña del ranking")
+	_check((_find("NameHint") as Label).visible and (_find("NameHint") as Label).text.contains("gratis"), "avisa que el primer cambio es gratis")
 	(_find("ChangeName") as Button).pressed.emit()
 	await _frames()
 	var row: Control = _find("NameRow") as Control
@@ -110,6 +111,8 @@ func _test_name() -> void:
 	_check_eq(_board.player_name, "Agus Test", "queda en el ranking")
 	_check((_find("NameLabel") as Label).text.contains("Agus Test"), "y se ve")
 	_check(_economy.stat("ranking_named") >= 1.0, "cuenta para el logro")
+	_check(not (_find("ChangeName") as Button).visible, "después ya no se puede cambiar")
+	_check(not (_find("NameHint") as Label).visible, "ni se ofrece")
 
 
 func _test_ranking() -> void:

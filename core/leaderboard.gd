@@ -10,7 +10,8 @@ extends Node
 ## (Puntos de Leyenda, para siempre). El servidor recalcula los puntos con sus propios pesos y descarta saltos
 ## imposibles; el juego solo manda lo que tiene.
 ##
-## Manda con un nombre por defecto ("Minero 1234") hasta que el jugador elige el suyo. Los builds de debug juegan en
+## Manda con un nombre por defecto ("Minero 1234") hasta que el jugador elige el suyo. El nombre se puede elegir una sola
+## vez (el primer cambio es gratis; el servidor tampoco acepta un segundo). Los builds de debug juegan en
 ## otro canal ("test"), así la prueba no ensucia el ranking de verdad. Headless no manda nada (tests).
 ## Todo falla en silencio: sin red el juego sigue igual y la pantalla del ranking dice que no se pudo cargar.
 
@@ -48,7 +49,7 @@ var channel: String = "live"
 var player_id: String = ""
 var secret: String = ""
 var player_name: String = ""
-## true cuando el nombre lo eligió el jugador (no el de por defecto).
+## true cuando el nombre lo eligió el jugador (no el de por defecto): ya usó su único cambio.
 var named: bool = false
 ## De dónde salen los números: func() -> {record_depth, run_depth, relics, achievements, legend_points}. Si nadie lo
 ## asignó, el autoload Economy.
@@ -67,6 +68,8 @@ var week_best: float = 0.0
 var _last_sent: Dictionary = {}
 var _last_send_time: float = -1.0e9
 var _since_auto: float = 0.0
+## Un envío forzado que cayó dentro de MIN_GAP (por ejemplo, el nombre nuevo): sale apenas se pueda.
+var _pending_force: bool = false
 var _economy: Node
 
 
@@ -97,6 +100,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	track_week(_week_of_today())
 	_since_auto += delta
+	if _pending_force and Time.get_ticks_msec() / 1000.0 - _last_send_time >= MIN_GAP:
+		submit(true)
 	if _since_auto >= SUBMIT_EVERY:
 		_since_auto = 0.0
 		submit()
@@ -146,8 +151,15 @@ static func clean_name(candidate: String) -> String:
 	return clean
 
 
+## Si todavía puede elegir su nombre (una sola vez; la primera es gratis).
+func can_change_name() -> bool:
+	return not named
+
+
 ## Cambia el nombre y lo manda. Devuelve "" si se pudo o el problema.
 func set_player_name(candidate: String) -> String:
+	if not can_change_name():
+		return "Ya usaste tu cambio de nombre"
 	var problem: String = name_problem(candidate)
 	if problem != "":
 		return problem
@@ -194,9 +206,11 @@ func submit(force: bool = false) -> void:
 	var body: Dictionary = payload()
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if now - _last_send_time < MIN_GAP:
+		_pending_force = _pending_force or force
 		return
 	if not force and body == _last_sent:
 		return
+	_pending_force = false
 	_last_sent = body
 	_last_send_time = now
 	sender.call(_url(SUBMIT_PATH), _headers(), JSON.stringify(body), func(code: int, text: String) -> void:

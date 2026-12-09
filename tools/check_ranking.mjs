@@ -1,5 +1,6 @@
 // Comprueba contra tu proyecto de Supabase el ranking (docs/supabase/ranking.sql): que las funciones existen, que la
-// tabla NO se puede leer ni escribir directo, que la clave protege la fila y que los topes recortan lo imposible.
+// tabla NO se puede leer ni escribir directo, que la clave protege la fila y que el nombre se cambia una sola vez.
+// Tarda ~25 s (respeta el límite de un envío cada 10 s).
 // Usa la URL y la key de data/online.json. Sin dependencias.
 //
 //   node tools/check_ranking.mjs
@@ -60,6 +61,19 @@ report("leaderboard_top devuelve la tabla y tu puesto", top.status === 200 && Ar
   `HTTP ${top.status}, ${top.text.slice(0, 160)}`);
 const week_top = await rpc("leaderboard_top", { p_board: "week", p_channel: "test", p_player: player, p_limit: 10 });
 report("la tabla semanal también", week_top.status === 200 && week_top.json?.me?.value >= 312, `HTTP ${week_top.status}`);
+
+// El nombre se cambia una sola vez (el servidor ignora el segundo cambio). Cada envío espera el límite de 10 s.
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+async function myName() {
+  const board = await rpc("leaderboard_top", { p_board: "legend", p_channel: "test", p_player: player, p_limit: 1 });
+  return board.json?.me?.name;
+}
+await wait(11000);
+await rpc("submit_score", { ...score, p_name: "Prueba Nombre" });
+report("el primer cambio de nombre se guarda", (await myName()) === "Prueba Nombre");
+await wait(11000);
+await rpc("submit_score", { ...score, p_name: "Prueba Otro" });
+report("el segundo cambio de nombre se ignora", (await myName()) === "Prueba Nombre");
 
 const read = await fetch(`${base}/rest/v1/leaderboard?select=*&limit=1`, { headers });
 report("leer la tabla directo está prohibido", [401, 403, 404].includes(read.status), `HTTP ${read.status}`);

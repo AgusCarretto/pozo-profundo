@@ -14,7 +14,8 @@
 -- Contra trampas (el juego es web y la key es pública: alguien puede mandar números inventados):
 --   * topes absolutos (profundidad, reliquias, logros) y nombres con letras, números y . _ - (3 a 16) sin palabrotas;
 --   * lo que sube de una vez a otra no puede pasar de lo que se puede jugar en ese tiempo (se recorta);
---   * no más de un envío cada 10 s por jugador.
+--   * no más de un envío cada 10 s por jugador;
+--   * el nombre se elige una sola vez: pasado "Minero 1234" » el elegido, otro cambio se ignora (v0.8.1).
 -- Los canales separan el juego publicado ("live") de la build de prueba ("test").
 
 create table if not exists public.leaderboard (
@@ -34,6 +35,9 @@ create table if not exists public.leaderboard (
 	constraint leaderboard_channel check (channel in ('live', 'test')),
 	constraint leaderboard_name check (char_length(name) between 3 and 16)
 );
+
+-- v0.8.1: cuántas veces cambió el nombre (se permite una).
+alter table public.leaderboard add column if not exists name_changes smallint not null default 0;
 
 create index if not exists leaderboard_legend on public.leaderboard (channel, legend_points desc, updated_at);
 create index if not exists leaderboard_week on public.leaderboard (channel, week_start, week_depth desc, updated_at);
@@ -93,6 +97,7 @@ declare
 	v_achievements integer;
 	v_week_depth real;
 	v_points integer;
+	v_changes smallint;
 begin
 	if p_player is null or coalesce(p_secret, '') !~ '^[0-9a-f]{64}$' or p_channel not in ('live', 'test') then
 		raise exception 'datos inválidos';
@@ -132,8 +137,17 @@ begin
 				v_week_depth := greatest(least(v_week_depth, v_depth), v_row.week_depth);
 			end if;
 			v_points := public.legend_points(v_depth, v_relics, v_achievements);
+			-- Un solo cambio de nombre: después se queda el que eligió.
+			v_changes := v_row.name_changes;
+			if v_name <> v_row.name then
+				if v_row.name_changes >= 1 then
+					v_name := v_row.name;
+				else
+					v_changes := v_row.name_changes + 1;
+				end if;
+			end if;
 			update public.leaderboard set
-				name = v_name, record_depth = v_depth, relics = v_relics, achievements = v_achievements,
+				name = v_name, name_changes = v_changes, record_depth = v_depth, relics = v_relics, achievements = v_achievements,
 				legend_points = v_points, week_start = v_week, week_depth = v_week_depth,
 				app_version = left(coalesce(p_version, ''), 20), updated_at = now()
 			where player_id = p_player;

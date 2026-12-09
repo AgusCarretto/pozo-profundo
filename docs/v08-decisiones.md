@@ -15,6 +15,12 @@ cambiar; acá está el porqué de cada elección.
 - **Nombre por defecto** "Minero 1234" (dígitos del id): todos aparecen en el ranking desde el primer minuto, sin
   tener que escribir nada. Cambiarlo da un logro ("Con nombre propio"). Nombres: 3 a 16, letras/números/espacio/. _ -,
   y una lista corta de palabrotas (en el juego y en el servidor).
+- **El nombre se cambia una sola vez** (v0.8.1, pedido del autor): el ranking se lee mejor si la gente no cambia de
+  nombre cada día. El juego avisa "¡El primer cambio de nombre es gratis!" y después oculta el botón; el servidor
+  cuenta los cambios (`name_changes`) e ignora un segundo cambio aunque llegue. Las filas de antes de 0.8.1 arrancan
+  en 0: quien ya se había puesto nombre en 0.8.0 no ve el botón (el juego lo sabe), pero el servidor le aceptaría uno
+  más. "Gratis" deja lugar a cambios pagos más adelante (por ejemplo, con monedas del juego). Después vienen los
+  **títulos**: un rótulo secundario al lado del nombre (pendiente, no en esta versión).
 - **Dos tablas**:
   - *Esta semana*: la bajada más profunda desde el lunes (hora de Montevideo). Se reinicia sola, así un jugador nuevo
     puede pelear arriba. Es la que engancha a volver.

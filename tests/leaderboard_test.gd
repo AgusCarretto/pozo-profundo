@@ -67,6 +67,19 @@ func _test_names() -> void:
 	_check(board.named, "elegido")
 	_check_eq(names, ["Agus"] as Array[String], "avisa")
 	_check_eq(_sent.size(), 1, "y se manda enseguida")
+	_check(not board.can_change_name(), "el cambio es uno solo")
+	_check(board.set_player_name("Otro Nombre") != "", "un segundo cambio no se acepta")
+	_check_eq(board.player_name, "Agus", "queda el elegido")
+	# El nombre nuevo sale aunque haya habido un envío hace poco (MIN_GAP): queda pendiente.
+	var quick: Node = _make()
+	quick.submit(true)
+	_sent.clear()
+	quick.set_player_name("Rapido")
+	_check_eq(_sent.size(), 0, "dentro de MIN_GAP no sale enseguida")
+	quick._last_send_time = -1.0e9
+	quick._process(0.016)
+	_check_eq(_sent.size(), 1, "pero sale apenas se puede")
+	_check_eq(_sent[0]["body"]["p_name"], "Rapido", "con el nombre nuevo")
 
 
 func _test_week() -> void:

@@ -45,6 +45,8 @@ var _reset_label: Label
 var _legend_label: Label
 var _legend_detail: Label
 var _name_label: Label
+var _change_button: Button
+var _name_hint: Label
 var _name_edit: LineEdit
 var _name_row: HBoxContainer
 var _name_error: Label
@@ -380,6 +382,7 @@ func _build_ranking() -> VBoxContainer:
 	_name_label.name = "NameLabel"
 	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var change: Button = Button.new()
+	_change_button = change
 	change.name = "ChangeName"
 	change.theme_type_variation = &"ButtonNeutral"
 	change.text = "Cambiar"
@@ -388,6 +391,9 @@ func _build_ranking() -> VBoxContainer:
 	change.add_theme_font_size_override("font_size", 26)
 	change.pressed.connect(_on_change_name)
 	name_line.add_child(change)
+	_name_hint = _label(box, 22)
+	_name_hint.name = "NameHint"
+	_name_hint.add_theme_color_override("font_color", Palette.YELLOW)
 	_name_row = HBoxContainer.new()
 	_name_row.name = "NameRow"
 	_name_row.visible = false
@@ -443,15 +449,21 @@ func _build_ranking() -> VBoxContainer:
 
 func _refresh_name() -> void:
 	_name_label.text = "Tu nombre: %s" % Leaderboard.player_name
-	if not Leaderboard.named:
-		_name_label.text += "\n(elegí uno para que te encuentren)"
+	var can_change: bool = Leaderboard.can_change_name()
+	_change_button.visible = can_change
+	_name_hint.visible = can_change
+	_name_hint.text = "¡El primer cambio de nombre es gratis! Elegilo bien: es uno solo."
+	if not can_change:
+		_name_row.visible = false
 
 
 func _on_change_name() -> void:
 	Audio.play_sfx("mode")
 	_name_error.visible = false
+	if not Leaderboard.can_change_name():
+		return
 	if platform != null and OS.has_feature("web"):
-		platform.call("ask_text", "Tu nombre en el ranking", "De %d a %d letras. Lo ven todos los jugadores." % [Leaderboard.NAME_MIN, Leaderboard.NAME_MAX],
+		platform.call("ask_text", "Tu nombre en el ranking", "De %d a %d letras. Lo ven todos los jugadores. El primer cambio es gratis y es uno solo: elegilo bien." % [Leaderboard.NAME_MIN, Leaderboard.NAME_MAX],
 			{ "accept": "Listo", "cancel": "Cancelar" }, func(text: String) -> void: _save_name.call_deferred(text))
 		return
 	_name_row.visible = not _name_row.visible
