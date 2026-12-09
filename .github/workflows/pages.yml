@@ -4,6 +4,7 @@
 # Corre al cambiar este archivo en main y a mano desde la pestaña Actions. Para publicar una versión nueva, etiquetarla
 # y cambiar PUBLISHED_REF; para actualizar la prueba, cambiar TEST_REF. Con el repo privado no hace nada. Necesita Pages
 # con origen "GitHub Actions" y los secretos SUPABASE_URL, SUPABASE_KEY y (opcional) FEEDBACK_URL.
+# Si el despliegue falla con "No artifacts named github-pages" (problema pasajero de GitHub), relanzarlo.
 name: Publicar en GitHub Pages
 
 on:
