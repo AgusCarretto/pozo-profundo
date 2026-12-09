@@ -11,6 +11,7 @@ extends Control
 ## Visual provisorio; no es parte del juego.
 
 const NumberFormat := preload("res://core/number_format.gd")
+const DailyMissions := preload("res://core/daily_missions.gd")
 
 ## "Oro": multiplica por este factor el oro que tenés (desde 0 deja 1.000).
 const GOLD_FACTOR: float = 1000.0
@@ -54,6 +55,8 @@ var wipe_button: Button
 var _tabs: HBoxContainer
 var _game_grid: GridContainer
 var _achievement_grid: GridContainer
+## Días adelantados con "Día siguiente".
+var _day_offset: int = 0
 
 
 ## Crea el panel como hijo de `parent` si `is_debug`; si no, no hace nada y devuelve null.
@@ -140,6 +143,9 @@ func _build_achievement_tab(box: VBoxContainer) -> void:
 	for entry: Array in COUNTER_BUTTONS:
 		_grid_button(_achievement_grid, entry[0], entry[1], _on_counter_pressed.bind(entry[2], entry[3]))
 	_grid_button(_achievement_grid, "DebugResets", "+%d vueltas" % GRANT_RESETS, _on_resets_pressed)
+	if Economy.has_missions():
+		_grid_button(_achievement_grid, "DebugMissions", "Cumplir misiones", _on_missions_pressed)
+		_grid_button(_achievement_grid, "DebugNextDay", "Día siguiente", _on_next_day_pressed)
 
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 8)
@@ -171,6 +177,29 @@ func _on_counter_pressed(stat_name: String, amount: float) -> void:
 
 func _on_resets_pressed() -> void:
 	Economy.resets += GRANT_RESETS
+	Economy.check_achievements()
+
+
+## Cumple las misiones de hoy (sin reclamarlas): suma a cada contador lo que le falta.
+func _on_missions_pressed() -> void:
+	Economy.check_achievements()
+	for index: int in range(Economy.missions.count()):
+		var data: Dictionary = Economy.mission(index)
+		var missing: float = float(data["target"]) - float(data["progress"])
+		if missing <= 0.0:
+			continue
+		if str(data["stat"]) == "resets":
+			Economy.resets += int(ceilf(missing))
+		else:
+			Economy.count(str(data["stat"]), missing)
+	Economy.check_achievements()
+
+
+## Adelanta el día de las misiones (para probar la racha).
+func _on_next_day_pressed() -> void:
+	_day_offset += 1
+	var offset: int = _day_offset
+	Economy.today = func() -> int: return DailyMissions.day_number(Time.get_date_dict_from_system()) + offset
 	Economy.check_achievements()
 
 

@@ -232,6 +232,11 @@ func _test_debug_panel() -> void:
 		_check_eq(floorf(_economy.stat(pair[1])), pair[2], "suma %s" % pair[1])
 	(debug.find_child("DebugResets", true, false) as Button).pressed.emit()
 	_check_eq(_economy.resets, 5, "+5 vueltas")
+	(debug.find_child("DebugMissions", true, false) as Button).pressed.emit()
+	_check_eq(_economy.missions_claimable(), _economy.missions.count(), "Cumplir misiones las deja para reclamar")
+	var day_before: int = _economy.missions.day
+	(debug.find_child("DebugNextDay", true, false) as Button).pressed.emit()
+	_check_eq(_economy.missions.day, day_before + 1, "Día siguiente arma las del otro día")
 	var small: Array[String] = []
 	for node: Node in debug.find_children("*", "Button", true, false):
 		var button: Button = node as Button
