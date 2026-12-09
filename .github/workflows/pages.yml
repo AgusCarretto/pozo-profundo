@@ -25,7 +25,7 @@ concurrency:
 env:
   # La misma versión con la que se desarrolla el juego.
   GODOT_VERSION: 4.7.2
-  PUBLISHED_REF: v0.8.0
+  PUBLISHED_REF: v0.8.1
   TEST_REF: 4a0e07032300a2d3f0b892fccef954e50f566742
 
 jobs:
