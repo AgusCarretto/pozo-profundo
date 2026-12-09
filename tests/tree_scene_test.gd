@@ -1,7 +1,7 @@
 extends "res://tests/test_base.gd"
 ## La pantalla del árbol en la escena principal, con el balance real (árbol incluido): se abre desde Reliquias, se
-## usa con el dedo (toque = elegir y comprar; arrastre = mover, sin comprar), todo lo que se toca mide 96 px o más,
-## la meta de volver se ve y los avisos y el tope de golpes funcionan.
+## usa con el dedo (toque = elegir y comprar; arrastre = mover, sin comprar; pellizco, rueda o + y − = zoom), todo lo
+## que se toca mide 96 px o más, la meta de volver se ve y los avisos y el tope de golpes funcionan.
 
 const MAIN_SCENE: String = "res://game/main.tscn"
 const TOUCH_MIN: float = 96.0
@@ -25,6 +25,7 @@ func _initialize() -> void:
 	await _mount(packed)
 	await _test_tap_selects_and_buys()
 	await _test_drag_pans_without_buying()
+	await _test_zoom()
 	await _test_what_each_state_says()
 	await _test_icons_and_badges()
 	await _test_sky_and_effects()
@@ -146,7 +147,11 @@ func _test_open_and_sizes(packed: PackedScene) -> void:
 		var panel: Control = _tree.find_child("Detail", true, false) as Control
 		_check(panel.get_global_rect().end.y <= phone.y + 0.5, "[%s] el panel de la estrella entra en la pantalla" % label)
 		var core: Control = _tree.call("star_button", "core")
-		_check((_tree.find_child("Viewport", true, false) as Control).get_global_rect().encloses(core.get_global_rect()), "[%s] al abrir se ve el Corazón entero" % label)
+		var sky: Rect2 = (_tree.find_child("Viewport", true, false) as Control).get_global_rect()
+		_check(sky.encloses(core.get_global_rect()), "[%s] al abrir se ve el Corazón entero" % label)
+		var zoom_buttons: Rect2 = (_tree.find_child("ZoomButtons", true, false) as Control).get_global_rect()
+		_check(sky.encloses(zoom_buttons) and zoom_buttons.end.y <= panel.get_global_rect().position.y + 0.5, "[%s] los botones + y − van dentro del cielo, sin tapar el panel ni la barra (%s en %s)" % [label, str(zoom_buttons), str(sky)])
+		_check(not zoom_buttons.intersects(core.get_global_rect()), "[%s] ni el Corazón" % label)
 		(_tree.find_child("CloseTree", true, false) as Button).pressed.emit()
 		await _frames()
 		_check(not _tree.visible, "[%s] se cierra" % label)
@@ -251,6 +256,148 @@ func _test_drag_pans_without_buying() -> void:
 	_check(canvas.position.distance_to(start) < 1.0, "Centrar vuelve al Corazón")
 	await _tap(_tree.call("star_button", "o_olfato"))
 	_check_eq(_tree.get("selected"), "o_olfato", "y después de arrastrar, un toque vuelve a elegir")
+
+
+## Un dedo que ya está apoyado se mueve (el `index` dice cuál).
+func _finger_move(index: int, from: Vector2, to: Vector2) -> void:
+	var drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	drag.index = index
+	drag.position = root.get_final_transform() * to
+	drag.relative = root.get_final_transform().basis_xform(to - from)
+	Input.parse_input_event(drag)
+	Input.flush_buffered_events()
+	await process_frame
+
+
+func _wheel(at: Vector2, button: MouseButton) -> void:
+	for down: bool in [true, false]:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = button
+		click.pressed = down
+		click.factor = 1.0
+		click.position = root.get_final_transform() * at
+		click.global_position = click.position
+		Input.parse_input_event(click)
+		Input.flush_buffered_events()
+	await _frames(1)
+
+
+## Una constante de game/tree_view.gd (no se puede precargar: usa los autoloads, que el test no ve al compilar).
+func _tree_const(const_name: String) -> float:
+	return float((_tree.get_script() as GDScript).get_script_constant_map()[const_name])
+
+
+## Qué punto del lienzo del árbol queda bajo `at` (en la pantalla).
+func _canvas_point(at: Vector2) -> Vector2:
+	var canvas: Control = _tree.find_child("Canvas", true, false) as Control
+	return canvas.get_global_transform().affine_inverse() * at
+
+
+func _test_zoom() -> void:
+	_section("Zoom: botones, rueda, pellizco y Centrar")
+	var canvas: Control = _tree.find_child("Canvas", true, false) as Control
+	var view: Control = _tree.find_child("Viewport", true, false) as Control
+	var zoom_in: Button = _tree.find_child("ZoomIn", true, false) as Button
+	var zoom_out: Button = _tree.find_child("ZoomOut", true, false) as Button
+	var center: Button = _tree.find_child("CenterTree", true, false) as Button
+	await _tap(center)
+	var start: Vector2 = canvas.position
+	_check_eq(_tree.call("zoom"), 1.0, "arranca en zoom 1")
+	_check(zoom_in.size.x >= TOUCH_MIN - 0.5 and zoom_in.size.y >= TOUCH_MIN - 0.5 and zoom_out.size.y >= TOUCH_MIN - 0.5, "los botones + y − miden 96 o más")
+	_check(zoom_in.theme_type_variation == &"ButtonNeutral" and zoom_out.theme_type_variation == &"ButtonNeutral", "y son neutros")
+
+	var middle: Vector2 = view.get_global_rect().get_center()
+	var spot: Vector2 = _canvas_point(middle)
+	await _tap(zoom_in)
+	_check(_tree.call("zoom") > 1.0, "+ agranda (%.3f)" % _tree.call("zoom"))
+	_check(canvas.scale.is_equal_approx(Vector2.ONE * float(_tree.call("zoom"))), "el lienzo se escala")
+	_check(_canvas_point(middle).distance_to(spot) < 2.0, "dejando quieto el centro del cielo")
+	await _tap(zoom_out)
+	_check_eq(_tree.call("zoom"), 1.0, "− vuelve")
+	for i: int in range(10):
+		await _tap(zoom_out)
+	_check_eq(_tree.call("zoom"), _tree_const("ZOOM_MIN"), "− no baja del mínimo")
+	_check(zoom_out.disabled and not zoom_in.disabled, "y ahí − queda apagado")
+	var shown: int = 0
+	for id: String in _economy.relic_tree.ids():
+		if view.get_global_rect().encloses((_tree.call("star_button", id) as Control).get_global_rect()):
+			shown += 1
+	_check(shown > 10, "de lejos entran más estrellas (%d)" % shown)
+	for i: int in range(10):
+		await _tap(zoom_in)
+	_check_eq(_tree.call("zoom"), _tree_const("ZOOM_MAX"), "+ no pasa del máximo")
+	_check(zoom_in.disabled and not zoom_out.disabled, "y ahí + queda apagado")
+	_check(_tree_const("ZOOM_MIN") <= 0.5 and _tree_const("ZOOM_MAX") >= 1.5, "los límites dejan alejar y agrandar bastante")
+	for i: int in range(6):
+		await _drag(view.get_global_rect().get_center(), Vector2(-600, -600))
+	var visible_stars: int = 0
+	for id: String in _economy.relic_tree.ids():
+		if view.get_global_rect().intersects((_tree.call("star_button", id) as Control).get_global_rect()):
+			visible_stars += 1
+	_check(visible_stars > 0, "agrandado tampoco se pierde el árbol al arrastrar")
+	await _tap(center)
+	_check_eq(_tree.call("zoom"), 1.0, "Centrar vuelve al zoom 1")
+	_check(canvas.position.distance_to(start) < 1.0, "y al Corazón")
+
+	var pointer: Vector2 = middle + Vector2(150, 100)
+	spot = _canvas_point(pointer)
+	await _wheel(pointer, MOUSE_BUTTON_WHEEL_UP)
+	_check(_tree.call("zoom") > 1.0, "la rueda hacia arriba agranda (%.3f)" % _tree.call("zoom"))
+	_check(_canvas_point(pointer).distance_to(spot) < 2.0, "hacia el puntero: lo que está debajo no se mueve (%s → %s)" % [str(spot), str(_canvas_point(pointer))])
+	await _wheel(pointer, MOUSE_BUTTON_WHEEL_DOWN)
+	await _wheel(pointer, MOUSE_BUTTON_WHEEL_DOWN)
+	_check(_tree.call("zoom") < 1.0, "y hacia abajo aleja (%.3f)" % _tree.call("zoom"))
+	_check(_canvas_point(pointer).distance_to(spot) < 2.0, "también hacia el puntero")
+	var gesture: InputEventMagnifyGesture = InputEventMagnifyGesture.new()
+	gesture.position = root.get_final_transform() * middle
+	gesture.factor = 10.0
+	Input.parse_input_event(gesture)
+	Input.flush_buffered_events()
+	await _frames(1)
+	_check_eq(_tree.call("zoom"), _tree_const("ZOOM_MAX"), "el gesto de pellizco del sistema también, con tope")
+	await _tap(center)
+
+	# Pellizco con dos dedos propios: el primero apoyado sobre una estrella, el otro al lado, y se abren.
+	_tree.call("select", "core")
+	var star: Control = _tree.call("star_button", "o_olfato")
+	var first: Vector2 = star.get_global_rect().get_center()
+	var second: Vector2 = first + Vector2(120, 0)
+	if not view.get_global_rect().has_point(second):
+		second = first - Vector2(120, 0)
+	var level: int = _economy.relic_tree.level("o_olfato")
+	spot = _canvas_point((first + second) * 0.5)
+	await _finger(0, first, true)
+	await _finger(1, second, true)
+	var spread: Vector2 = second + (second - first) / 3.0
+	var last: Vector2 = second
+	for step: int in range(1, 5):
+		var next: Vector2 = second.lerp(spread, step / 4.0)
+		await _finger_move(1, last, next)
+		last = next
+	_check(absf(float(_tree.call("zoom")) - 4.0 / 3.0) < 0.02, "abrir los dedos agranda según la distancia (%.3f)" % _tree.call("zoom"))
+	_check(_canvas_point((first + spread) * 0.5).distance_to(spot) < 3.0, "y lo que está entre los dedos los sigue")
+	await _finger(1, spread, false)
+	await _finger(0, first, false)
+	await _frames(1)
+	_check_eq(_tree.get("selected"), "core", "pellizcar sobre una estrella no la elige")
+	_check_eq(_economy.relic_tree.level("o_olfato"), level, "ni la compra")
+	_check(absf(float(_tree.call("zoom")) - 4.0 / 3.0) < 0.001, "al soltar queda en un paso parejo (%.4f)" % _tree.call("zoom"))
+	# Cerrar los dedos aleja, y al soltar se acomoda al paso más cercano.
+	await _finger(0, middle - Vector2(150, 0), true)
+	await _finger(1, middle + Vector2(150, 0), true)
+	await _finger_move(1, middle + Vector2(150, 0), middle - Vector2(50, 0))
+	_check(float(_tree.call("zoom")) < 0.6, "cerrar los dedos aleja (%.3f)" % _tree.call("zoom"))
+	await _finger(0, middle - Vector2(150, 0), false)
+	await _finger(1, middle - Vector2(50, 0), false)
+	_check_eq(_tree.call("zoom"), _tree_const("ZOOM_MIN"), "sin pasar del mínimo")
+	await _tap(center)
+	await _tap(star)
+	_check_eq(_tree.get("selected"), "o_olfato", "después de pellizcar, un toque vuelve a elegir")
+	(_tree.find_child("CloseTree", true, false) as Button).pressed.emit()
+	await _frames()
+	await _open_tree()
+	_check_eq(_tree.call("zoom"), 1.0, "al volver a abrir el árbol, zoom 1")
+	await _tap(center)
 
 
 func _test_what_each_state_says() -> void:
