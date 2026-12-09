@@ -18,7 +18,7 @@ Juego incremental (idle/clicker) de minería para celular. Primer juego del cat�
 ## Estructura de carpetas
 ```
 res://
-  core/        # código reutilizable entre juegos (autoloads, en este orden: Save, Settings, Audio, Economy, Analytics)
+  core/        # código reutilizable entre juegos (autoloads, en este orden: Save, Settings, Audio, Economy, Analytics, Leaderboard)
   game/        # código específico de este juego (escenas, scripts)
   data/        # balance en archivos de datos (generadores, biomas, rarezas); nada de números mágicos en el código
   ui/          # tema de interfaz (theme.tres, generado por tools/build_theme.gd)
@@ -31,7 +31,7 @@ CREDITS.md     # licencia y autor de CADA asset de terceros (obligatorio)
 ```
 
 ## Pantalla y arte (F2-A)
-- **Layout vertical** (`game/main.tscn`), pensado para celular, **sin pestañas**: arriba el HUD (oro, **oro/s grande debajo del oro**, golpe, multiplicador, profundidad con barra al próximo bioma); al medio la mina (`game/mine_view.gd`); abajo las **mejoras en dos columnas, siempre a la vista**: 8 tarjetas en 4 filas sin deslizar a 720×1280 (Pico y Dinamita arriba; Minero, Taladro, Topo, Gólem, Excavadora y Gusano). Cada mejora es una **tarjeta que se toca entera** (`game/shop_card.gd` → `generator_card.gd`, `pick_card.gd`, `ability_card.gd`) con la franja del precio abajo. El nombre va en una línea; abajo "×5/25 · 5/s" o "Nv 23/25 · 40/s" (`GeneratorArt.count_text`: mineros "×" hasta 7 y "Nv" desde 8; taladro, topo, gólem y gusano siempre "Nv"; excavadora "×").
+- **Layout vertical** (`game/main.tscn`), pensado para celular, **sin pestañas**: arriba el HUD (oro, **oro/s grande debajo del oro**, golpe, multiplicador, profundidad con barra al próximo bioma y, a su derecha, el botón de la medalla que abre Desafíos); al medio la mina (`game/mine_view.gd`); abajo las **mejoras en dos columnas, siempre a la vista**: 8 tarjetas en 4 filas sin deslizar a 720×1280 (Pico y Dinamita arriba; Minero, Taladro, Topo, Gólem, Excavadora y Gusano). Cada mejora es una **tarjeta que se toca entera** (`game/shop_card.gd` → `generator_card.gd`, `pick_card.gd`, `ability_card.gd`) con la franja del precio abajo. El nombre va en una línea; abajo "×5/25 · 5/s" o "Nv 23/25 · 40/s" (`GeneratorArt.count_text`: mineros "×" hasta 7 y "Nv" desde 8; taladro, topo, gólem y gusano siempre "Nv"; excavadora "×").
 - **Botones del costado** (`%SideBar`, arriba a la derecha de la mina, `game/side_button.gd`): 4 botones de 96 px; **Botín** y **Reliquias** abren un cartel (`game/side_panel.gd`; el juego sigue atrás; se cierra con "Cerrar") y **×1/×10/Máx** es un solo botón que va cambiando. Avisos en la esquina del de Reliquias: cuántas hay, y **!** rojo cuando ya se puede volver a la superficie. La roca y la cuadrilla van corridas 32 px a la izquierda (`COMPOSITION_SHIFT`) y los avisos de cofre se centran en lo que queda libre (`SIDE_COLUMN_WIDTH`).
 - **La mina, vista desde arriba**: piso por bioma (mosaico de 16×16 mezclado al 40% con el color base: bajo contraste) con una viñeta oscura radial en los bordes; la roca mide 22× (352 px de diseño, ~1,6× la anterior), centrada y a 55% de la altura; los 8 mineros, el gólem y el taladro están parados alrededor **sin tocar la roca** (la roca ocupa el centro: abajo no hay lugar). Cada sprite tiene una **sombra elíptica a los pies** (`shadow_ellipses()`), se dibuja delante el de más abajo, y cada minero **mira hacia la roca** (variantes `miner_N_left/right/down.png`: los ojos corridos 1 px).
 - **Colores** (un rol por color): **verde** = se puede comprar (la franja del precio de la tarjeta); **gris** = no alcanza (franja gris y tarjeta apagada; en los botones de acción es el estilo `disabled`); **rojo** = solo el prestigio (su botón, su confirmación y el **!** que avisa que se puede); todo lo demás es **neutro** (tarjetas, botones del costado, cancelar, avisos). `tests/layout_scene_test.gd` lo verifica.
@@ -102,6 +102,14 @@ CREDITS.md     # licencia y autor de CADA asset de terceros (obligatorio)
 - **Festejo**: `game/achievement_celebration.gd` (trofeo, papelitos y destellos; no come toques) con destello, pausa corta y el jingle `achievement`, **solo para logros difíciles y épicos** (`main.gd: CELEBRATED_TIERS`; el resto sale con el aviso y un sonido corto); sin destello ni pausa con "reducir efectos". Lo dispara el aviso al mostrarse, así espera a los carteles y a la vuelta a la superficie. Los jingles propios salen de `node tools/build_jingles.mjs` (`assets/audio/own/`).
 - **Íconos**: uno por estrella en `assets/sprites/generated/stars/<id>.png`, armados por `tools/build_star_icons.gd` (`godot --headless --path . --script res://tools/build_star_icons.gd` y luego `--import`); lámina en `docs/lamina-v07-iconos-35.png`. Trofeo, medallas, candado y mira de Game Icons en `assets/ui/game_icons/` (librito, botones de Reliquias, festejo y "Centrar").
 
+## Ranking, Puntos de Leyenda y misiones (v0.8)
+- Decisiones y porqués en `docs/v08-decisiones.md`.
+- **Ranking** (`core/leaderboard.gd`, autoload): sin cuentas; id y clave al azar en la sección `leaderboard` de Save (viajan en el código de respaldo). Llama a dos funciones de Supabase (`docs/supabase/ranking.sql`, aplicado el 2026-12-09): `submit_score` y `leaderboard_top`; la tabla no se lee ni escribe directo. Tablas "week" (bajada más profunda desde el lunes, hora de Montevideo) y "legend" (Puntos de Leyenda). Canal `test` en builds de debug, `live` en el publicado; headless no manda. El servidor recalcula los puntos y recorta saltos imposibles. Comprobar con `node tools/check_ranking.mjs`.
+- **Puntos de Leyenda** (`core/legend.gd`, sección `legend` de balance.json): metros récord × 1 + reliquias × 10 + logros × 20, con rangos (solo título). **Los mismos pesos están en el SQL**: cambiar los dos (el test lo verifica).
+- **Misiones diarias** (`core/daily_missions.gd`, `data/misiones.json` vía `missions_file`): 3 por día iguales para todos (semilla = número de día del aparato), miran los contadores de los logros desde que empezó el día; 4 fragmentos cada una + 8 por las tres (= 1 reliquia por día); racha de días. `requires` deja afuera a quien todavía no puede hacerla. Sin logros o sin árbol no hay misiones. Se reclaman en `Economy.claim_mission`; `Economy.today` lo reemplazan los tests y el DBG ("Día siguiente").
+- **Desafíos** (`game/challenges_view.gd`): pantalla completa con rango y puntos arriba, pestañas Misiones y Ranking, "Reclamar" verde, fila propia en dorado, nombre por cuadro HTML en la web. El botón (`%ChallengesButton`) lleva aviso dorado con las misiones para reclamar y la mina avisa "¡Misión cumplida!". Tests: `missions_test`, `leaderboard_test`, `challenges_scene_test`; capturas `16_desafios` y `17_ranking`.
+- Contadores nuevos en Economy: `bought`, `pick_ups`, `stars_bought`, `max_pick`, `max_ability`, `missions_done`, `daily_streak`, `legend_points`, `ranking_named`.
+
 ## Balance (ajustable en data/balance.json)
 Ritmo (v0.6, aprobado): primera bajada a 300 m en **~29 min** jugando a 3 golpes/s y usando la dinamita (32 / 29 / 25 min a 1,5 / 3 / 5 golpes/s; sin usarla nunca 39 / 35 / 30); las siguientes, 17 y bajando hasta ~7 min; Abismo a ~2 h sin reliquias y ~37 min con 10. Alargar está bien: las ganas de llegar a la próxima mejora son lo que engancha. Antes de publicar un cambio de balance, simularlo con `godot --headless --path . --script res://tools/simulate_economy.gd` (usa el Economy real y la dinamita entre 0 y 20 s después de lista): cofres ~13% del oro, dinamita ~26%. El simulado no para de golpear y compra casi perfecto: una persona tarda algo más.
 - Generadores (oro/s base, costo base, crecimiento de costo ×1.15 por unidad):
@@ -162,6 +170,8 @@ Versiones (en orden):
 - [x] **v0.6 Escena viva**: dinamita como habilidad, Topo y Gusano, aspectos por nivel y tropa animada, pico nuevo.
 - [x] **v0.7 Árbol de reliquias + logros** que dan fragmentos de reliquia (especificación en `docs/arbol-reliquias.md`).
 - [ ] **v0.8 Guardado en la nube + ranking** semanal e histórico, con **Puntos de Leyenda** (nunca se gastan; salen de la profundidad récord, las reliquias totales y los logros).
+  - [x] v0.8a (rama `v08-ranking`, sin publicar): ranking, Puntos de Leyenda, misiones diarias, 22 logros, zoom del árbol.
+  - [ ] v0.8b: guardado en la nube con la identidad del ranking.
 
 Fases:
 
