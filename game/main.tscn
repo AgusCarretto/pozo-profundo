@@ -151,14 +151,23 @@ theme_type_variation = &"HudMutedLabel"
 text = "Golpe 1"
 horizontal_alignment = 2
 
-[node name="DepthLabel" type="Label" parent="Layout/HudPanel/HudBox"]
+[node name="DepthRow" type="HBoxContainer" parent="Layout/HudPanel/HudBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="DepthBox" type="VBoxContainer" parent="Layout/HudPanel/HudBox/DepthRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="DepthLabel" type="Label" parent="Layout/HudPanel/HudBox/DepthRow/DepthBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
 text = "Profundidad 0 m"
 clip_text = true
 
-[node name="DepthBar" type="ProgressBar" parent="Layout/HudPanel/HudBox"]
+[node name="DepthBar" type="ProgressBar" parent="Layout/HudPanel/HudBox/DepthRow/DepthBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
@@ -166,7 +175,7 @@ max_value = 1.0
 step = 0.0001
 show_percentage = false
 
-[node name="NextBiomeLabel" type="Label" parent="Layout/HudPanel/HudBox/DepthBar"]
+[node name="NextBiomeLabel" type="Label" parent="Layout/HudPanel/HudBox/DepthRow/DepthBox/DepthBar"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -178,6 +187,16 @@ theme_type_variation = &"BarLabel"
 text = "» Roca · 150 m"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="ChallengesButton" type="Button" parent="Layout/HudPanel/HudBox/DepthRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_type_variation = &"ButtonNeutral"
+icon_alignment = 1
+expand_icon = true
 
 [node name="MineView" type="Control" parent="Layout"]
 unique_name_in_owner = true

@@ -28,6 +28,8 @@ const TreeView := preload("res://game/tree_view.gd")
 const AchievementBook := preload("res://game/achievement_book.gd")
 const AchievementToast := preload("res://game/achievement_toast.gd")
 const AchievementCelebration := preload("res://game/achievement_celebration.gd")
+const ChallengesView := preload("res://game/challenges_view.gd")
+const MEDAL_ICON: Texture2D = preload("res://assets/ui/game_icons/medal2.png")
 
 ## Color de cada rareza de cofre, por id del balance. Es presentación, no balance.
 const RARITY_COLORS: Dictionary = {
@@ -102,6 +104,11 @@ var _book: AchievementBook
 var _book_button: Button
 var _toast: AchievementToast
 var _celebration: AchievementCelebration
+## Desafíos (misiones del día, Puntos de Leyenda y ranking), el botón de la medalla y su aviso de cuántas reclamar.
+var _challenges: ChallengesView
+var _challenges_badge: PanelContainer
+var _challenges_badge_label: Label
+var _claimable_shown: int = 0
 var _pick_card: PickCard
 var _ability_card: AbilityCard
 ## El relleno del botón de la Dinamita: sube a medida que recarga. Es una ventana (recorta) sobre una forma igual a la
@@ -138,6 +145,7 @@ var _mouse_finger: int = -1
 @onready var _depth_label: Label = %DepthLabel
 @onready var _next_biome_label: Label = %NextBiomeLabel
 @onready var _depth_bar: ProgressBar = %DepthBar
+@onready var _challenges_button: Button = %ChallengesButton
 @onready var _mine_view: MineView = %MineView
 @onready var _tap_button: Button = %TapButton
 @onready var _hint_label: Label = %HintLabel
@@ -211,6 +219,7 @@ func _ready() -> void:
 	add_child(_options)
 	_options.opened.connect(_music.set_options_open.bind(true))
 	_options.closed.connect(_music.set_options_open.bind(false))
+	_build_challenges(debug)
 	# El festejo de los logros: encima también de Opciones (se puede conseguir uno mirando los Créditos).
 	_celebration = AchievementCelebration.new()
 	add_child(_celebration)
@@ -672,8 +681,61 @@ func _keep_debug_above(debug: Control, screen: Control) -> void:
 	if debug == null:
 		return
 	var home: int = debug.get_index()
-	screen.connect("opened", func() -> void: move_child(debug, screen.get_index()))
-	screen.connect("closed", func() -> void: move_child(debug, home))
+	# La herramienta de capturas borra el panel de debug: si ya no está, no hay nada que mover.
+	screen.connect("opened", func() -> void:
+		if is_instance_valid(debug):
+			move_child(debug, screen.get_index()))
+	screen.connect("closed", func() -> void:
+		if is_instance_valid(debug):
+			move_child(debug, home))
+
+
+# --- Desafíos -------------------------------------------------------------------
+
+## La pantalla de Desafíos va debajo de Opciones (se arma justo antes) y el botón de la medalla, al lado de la
+## profundidad, lleva un aviso dorado con cuántas misiones hay para reclamar.
+func _build_challenges(debug: Control) -> void:
+	_challenges = ChallengesView.new()
+	_challenges.platform = _options.platform
+	add_child(_challenges)
+	_keep_debug_above(debug, _challenges)
+	_challenges_button.icon = MEDAL_ICON
+	_challenges_button.add_theme_constant_override("icon_max_width", BUTTON_ICON_SIZE)
+	_challenges_button.visible = Economy.has_missions() or Economy.has_legend()
+	_challenges_button.pressed.connect(func() -> void:
+		Juice.bounce(_challenges_button)
+		_loot_panel.close()
+		_relics_panel.close()
+		_challenges.open())
+	_challenges_badge = PanelContainer.new()
+	_challenges_badge.name = "ChallengesBadge"
+	_challenges_badge.theme_type_variation = &"SideBadge"
+	_challenges_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_challenges_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_challenges_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_challenges_badge.offset_right = -2.0
+	_challenges_badge.offset_top = 2.0
+	_challenges_badge.visible = false
+	_challenges_button.add_child(_challenges_badge)
+	_challenges_badge_label = Label.new()
+	_challenges_badge_label.theme_type_variation = &"BadgeLabel"
+	_challenges_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_challenges_badge_label.custom_minimum_size = Vector2(22.0, 0)
+	_challenges_badge.add_child(_challenges_badge_label)
+	Economy.missions_changed.connect(_on_missions_changed)
+	_on_missions_changed()
+
+
+## Cuántas misiones se pueden reclamar: el aviso del botón y, si hay una nueva cumplida, un cartel en la mina.
+func _on_missions_changed() -> void:
+	var claimable: int = Economy.missions_claimable()
+	_challenges_badge.visible = claimable > 0
+	_challenges_badge_label.text = str(claimable)
+	if claimable > _claimable_shown and _built:
+		_mine_view.show_toast(MEDAL_ICON, "¡Misión cumplida!", "Reclamala en Desafíos", Palette.YELLOW)
+		Audio.play_sfx("milestone")
+		Juice.bounce(_challenges_button)
+	_claimable_shown = claimable
 
 
 # --- Logros ------------------------------------------------------------------
@@ -690,6 +752,8 @@ func _build_achievements() -> void:
 		_loot_panel.close()
 		_relics_panel.close()
 		_tree_view.close()
+		if _challenges != null:
+			_challenges.close()
 		_book.open())
 	_book_button = Button.new()
 	_book_button.name = "AchievementsButton"

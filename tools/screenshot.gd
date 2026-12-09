@@ -16,7 +16,8 @@ const SIZES: Array[Vector2i] = [Vector2i(360, 640), Vector2i(412, 915)]
 ## roca aplastada); con "chest": i, cae un cofre de la rareza i; con "wait": s, se esperan s segundos antes de
 ## capturar (para agarrar una explosión o el cofre ya apoyado); con "descend": oro, después de armar el estado se baja
 ## a esa profundidad (cambio de bioma con fundido y cartel); con "offline": s, se vuelve de s segundos fuera; con
-## "prestige": true, se vuelve a la superficie (fundido y reliquias volando).
+## "prestige": true, se vuelve a la superficie (fundido y reliquias volando); con "challenges": "missions" o "ranking",
+## se abre Desafíos en esa pestaña (una misión cumplida, otra a medias y un ranking de muestra, sin red).
 ## `owned` sigue el orden del balance: Minero, Taladro, Dinamita, Gólem, Excavadora.
 const SHOTS: Array[Dictionary] = [
 	{ "name": "1_inicio", "panel": 0, "gold": 22.0, "run_gold": 22.0, "pick": 0, "owned": [], "relics": 0 },
@@ -33,6 +34,8 @@ const SHOTS: Array[Dictionary] = [
 	{ "name": "12_vuelta", "panel": 0, "gold": 3400.0, "run_gold": 4200.0, "pick": 3, "owned": [12, 2], "relics": 0, "offline": 11520.0, "wait": 0.6 },
 	{ "name": "13_superficie", "panel": 0, "gold": 4.0e6, "run_gold": 3.0e7, "pick": 7, "owned": [30, 8, 5, 2, 0], "relics": 3, "prestige": true, "wait": 0.95 },
 	{ "name": "14_tropa", "panel": 0, "gold": 3.0e8, "run_gold": 9.0e8, "pick": 8, "owned": [60, 30, 28, 8, 3, 1], "relics": 4, "dynamite": 4, "wait": 1.6 },
+	{ "name": "16_desafios", "panel": 0, "gold": 4.0e6, "run_gold": 3.0e7, "pick": 7, "owned": [30, 8, 5, 2, 0], "relics": 3, "challenges": "missions" },
+	{ "name": "17_ranking", "panel": 0, "gold": 4.0e6, "run_gold": 3.0e7, "pick": 7, "owned": [30, 8, 5, 2, 0], "relics": 3, "challenges": "ranking" },
 	{ "name": "15_dinamitazo", "panel": 0, "gold": 3.0e6, "run_gold": 4.0e6, "pick": 5, "owned": [5, 3, 2, 1], "relics": 0, "dynamite": 2, "blast": true, "wait": 0.62 },
 ]
 
@@ -78,6 +81,10 @@ func _run() -> void:
 			scene.get_node("%RelicsPanel").call("close")
 			if int(shot["panel"]) > 0:
 				(scene.get_node("%LootButton" if shot["panel"] == 1 else "%RelicsButton") as Button).pressed.emit()
+			scene.get_node("ChallengesView").call("close")
+			if shot.has("challenges"):
+				_sample_challenges(economy)
+				scene.get_node("ChallengesView").call("open", str(shot["challenges"]))
 			var options: Node = scene.get_node("OptionsPanel")
 			if shot.get("options", false):
 				options.call("open")
@@ -131,6 +138,31 @@ func _apply(economy: Node, shot: Dictionary) -> void:
 	for index: int in range(owned.size()):
 		economy.owned[index] = owned[index]
 	economy.gold_changed.emit(economy.gold)
+
+
+## Misiones con algo de progreso y un ranking de muestra (el Leaderboard responde sin salir a la red).
+func _sample_challenges(economy: Node) -> void:
+	economy.check_achievements()
+	var first: Dictionary = economy.call("mission", 0)
+	var second: Dictionary = economy.call("mission", 1)
+	economy.call("count", str(first["stat"]), float(first["target"]))
+	economy.call("count", str(second["stat"]), float(second["target"]) * 0.4)
+	economy.check_achievements()
+	var board: Node = root.get_node("Leaderboard")
+	board.set("enabled", true)
+	board.set("player_name", "Agus")
+	board.set("named", true)
+	var names: Array[String] = ["Topo Loco", "Agus", "La Pala", "Minero 4821", "Vicky", "Rompepiedras", "Juanma", "Cuevita"]
+	board.set("sender", func(url: String, _headers: PackedStringArray, body: String, on_done: Callable) -> void:
+		if not url.ends_with("leaderboard_top"):
+			on_done.call(200, "{}")
+			return
+		var week: bool = str((JSON.parse_string(body) as Dictionary)["p_board"]) == "week"
+		var top: Array = []
+		for index: int in range(names.size()):
+			var value: float = (612.0 - index * 37.0) if week else (3900.0 - index * 410.0)
+			top.append({ "rank": index + 1, "name": names[index], "value": value, "legend_points": int(3900 - index * 410), "me": names[index] == "Agus" })
+		on_done.call(200, JSON.stringify({ "top": top, "me": top[1], "total": 23 })))
 
 
 ## Espera a que la escena se acomode y se dibuje (los contenedores se reacomodan en el frame siguiente).
