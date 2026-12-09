@@ -1,6 +1,7 @@
 extends Control
 ## La pantalla del árbol de reliquias (interfaz mínima de la build de prueba): las estrellas unidas por líneas, que se
-## arrastran con el dedo, y abajo el panel de la elegida con su botón de compra. Las reglas están en Economy y
+## arrastran con el dedo y se agrandan o alejan (pellizco, rueda o los botones + y −), y abajo el panel de la elegida
+## con su botón de compra. Las reglas están en Economy y
 ## core/relic_tree.gd; acá solo se muestran y se piden.
 
 signal opened
@@ -22,6 +23,16 @@ const TOP_BUTTON_WIDTH: float = 160.0
 const DRAG_THRESHOLD: float = 18.0
 ## Aire alrededor del árbol al arrastrar: para ver entero el aviso de la estrella de la punta.
 const PAN_MARGIN: float = 90.0
+## Zoom del lienzo: los pasos de los botones y la rueda, de más lejos a más cerca. Los íconos de las estrellas son de
+## 16 px dibujados a 48 (3 px por píxel): en estos pasos cada píxel mide 1,5, 2, 2,5, 3, 4 o 5 px y se ve parejo. El
+## pellizco es continuo entre el primero y el último, y al soltar se acomoda al paso más cercano.
+const ZOOM_STEPS: Array[float] = [0.5, 2.0 / 3.0, 5.0 / 6.0, 1.0, 4.0 / 3.0, 5.0 / 3.0]
+const ZOOM_MIN: float = 0.5
+const ZOOM_MAX: float = 5.0 / 3.0
+## Los botones + y −: tamaño (≥ 96, como todo lo que se toca), aire hasta el borde del cielo y letra.
+const ZOOM_BUTTON_SIZE: float = 104.0
+const ZOOM_BUTTON_GAP: float = 16.0
+const ZOOM_FONT_SIZE: int = 48
 ## El destello al comprar: cuántas chispas, cuánto duran y cuánto sube el sonido por nivel.
 const BURST_AMOUNT: int = 22
 const BURST_SECONDS: float = 0.7
@@ -51,6 +62,15 @@ var _pan: Vector2 = Vector2.ZERO
 var _pressing: bool = false
 var _dragged: bool = false
 var _press_at: Vector2 = Vector2.ZERO
+## Cuánto se agranda el lienzo (1 = tamaño de diseño).
+var _zoom: float = 1.0
+## Los dedos apoyados en el cielo (índice → posición), para el pellizco hecho a mano: en el navegador del celular Godot
+## no siempre manda InputEventMagnifyGesture.
+var _fingers: Dictionary = {}
+## La distancia entre los dos dedos en el último cuadro del pellizco (0 = no hay pellizco).
+var _pinch_distance: float = 0.0
+var _zoom_in_button: Button
+var _zoom_out_button: Button
 var _dirty: bool = true
 var _banner: Label
 var _banner_left: float = 0.0
@@ -84,6 +104,7 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_links)
 	_viewport.add_child(_canvas)
+	_build_zoom_buttons()
 	column.add_child(_build_detail())
 	_build_stars()
 	_build_banner()
@@ -98,8 +119,11 @@ func open() -> void:
 		return
 	visible = true
 	_pan = Vector2.ZERO
+	_zoom = 1.0
 	_pressing = false
 	_dragged = false
+	_fingers.clear()
+	_pinch_distance = 0.0
 	_place_canvas()
 	_refresh()
 	Audio.play_sfx("tab")
@@ -160,6 +184,7 @@ func _build_top() -> Control:
 	center.add_theme_constant_override("icon_max_width", 30)
 	center.pressed.connect(func() -> void:
 		_pan = Vector2.ZERO
+		_zoom = 1.0
 		_place_canvas())
 	row.add_child(center)
 	var shut: Button = _button("CloseTree", "Cerrar", &"ButtonNeutral", TOP_BUTTON_WIDTH)
@@ -267,15 +292,46 @@ func _at(data: Dictionary) -> Vector2:
 	return Vector2(float(pos[0]), float(pos[1])) * SPACING
 
 
-# --- Arrastre ---------------------------------------------------------------------
+## Los botones + y −, abajo a la derecha del cielo (encima del panel de la estrella, sin taparlo).
+func _build_zoom_buttons() -> void:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.name = "ZoomButtons"
+	column.add_theme_constant_override("separation", int(ZOOM_BUTTON_GAP))
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_viewport.add_child(column)
+	_zoom_in_button = _button("ZoomIn", "+", &"ButtonNeutral", ZOOM_BUTTON_SIZE)
+	_zoom_out_button = _button("ZoomOut", "−", &"ButtonNeutral", ZOOM_BUTTON_SIZE)
+	for button: Button in [_zoom_in_button, _zoom_out_button]:
+		button.custom_minimum_size = Vector2.ONE * ZOOM_BUTTON_SIZE
+		button.add_theme_font_size_override("font_size", ZOOM_FONT_SIZE)
+		column.add_child(button)
+	_zoom_in_button.pressed.connect(_on_zoom_button.bind(1))
+	_zoom_out_button.pressed.connect(_on_zoom_button.bind(-1))
+	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(ZOOM_BUTTON_GAP))
+
+
+# --- Arrastre y zoom --------------------------------------------------------------
 
 ## Los toques llegan como mouse (Godot lo emula). Se miran acá, antes que los botones, para que un arrastre que empieza
 ## sobre una estrella mueva el árbol y no la elija.
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		_pressing = false
+		_fingers.clear()
+		_pinch_distance = 0.0
 		return
-	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_on_finger(event)
+	elif event is InputEventMagnifyGesture:
+		# Si el pellizco ya se sigue dedo por dedo, el gesto del sistema lo contaría dos veces.
+		var gesture: InputEventMagnifyGesture = event
+		if _pinch_distance <= 0.0 and _viewport.get_global_rect().has_point(gesture.position):
+			_zoom_at(_to_viewport(gesture.position), _zoom * gesture.factor)
+	elif event is InputEventMouseButton and _wheel_step(event as InputEventMouseButton) != 0:
+		var wheel: InputEventMouseButton = event
+		if wheel.pressed and _viewport.get_global_rect().has_point(wheel.position):
+			_zoom_at(_to_viewport(wheel.position), _next_step(_wheel_step(wheel)))
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var click: InputEventMouseButton = event
 		if click.pressed:
 			_dragged = false
@@ -283,7 +339,7 @@ func _input(event: InputEvent) -> void:
 			_press_at = click.position
 		else:
 			_pressing = false
-	elif event is InputEventMouseMotion and _pressing:
+	elif event is InputEventMouseMotion and _pressing and _pinch_distance <= 0.0:
 		var motion: InputEventMouseMotion = event
 		if not _dragged and motion.position.distance_to(_press_at) > DRAG_THRESHOLD:
 			_dragged = true
@@ -294,7 +350,122 @@ func _input(event: InputEvent) -> void:
 			_place_canvas()
 
 
-## Pone el Corazón en el centro, corrido por el arrastre, sin dejar que el árbol se pierda de vista.
+## Un dedo que se apoya, se mueve o se levanta. Con dos dedos en el cielo es un pellizco: agranda o aleja según cambie
+## la distancia entre ellos, dejando quieto lo que está entre los dos, y mueve el árbol si los dos se corren. Mientras
+## dura no hay arrastre de un dedo ni toque de estrella (cuenta como arrastre).
+func _on_finger(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch: InputEventScreenTouch = event
+		if touch.pressed and _viewport.get_global_rect().has_point(touch.position):
+			_fingers[touch.index] = touch.position
+		elif not touch.pressed:
+			_fingers.erase(touch.index)
+		if _fingers.size() >= 2 and _pinch_distance <= 0.0:
+			_dragged = true
+			_pressing = false
+			_pinch_distance = maxf(_finger_distance(), 1.0)
+		elif _fingers.size() < 2 and _pinch_distance > 0.0:
+			# Al soltar se acomoda al paso más cercano, para que los íconos se vean parejos.
+			_pinch_distance = 0.0
+			var at: Vector2 = _to_viewport(_finger_middle()) if not _fingers.is_empty() else _viewport.size * 0.5
+			_zoom_at(at, _nearest_step(_zoom))
+		return
+	var drag: InputEventScreenDrag = event
+	if not _fingers.has(drag.index):
+		return
+	var middle_before: Vector2 = _finger_middle()
+	_fingers[drag.index] = drag.position
+	if _pinch_distance <= 0.0:
+		return
+	var distance: float = maxf(_finger_distance(), 1.0)
+	var middle: Vector2 = _finger_middle()
+	_pan += _to_viewport(middle) - _to_viewport(middle_before)
+	_zoom_at(_to_viewport(middle), _zoom * distance / _pinch_distance)
+	_pinch_distance = distance
+
+
+## Los dos primeros dedos apoyados (un tercero no cuenta).
+func _two_fingers() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for index: int in _fingers:
+		points.append(_fingers[index])
+		if points.size() == 2:
+			break
+	return points
+
+
+func _finger_distance() -> float:
+	var points: Array[Vector2] = _two_fingers()
+	return points[0].distance_to(points[1]) if points.size() == 2 else 0.0
+
+
+func _finger_middle() -> Vector2:
+	var points: Array[Vector2] = _two_fingers()
+	if points.is_empty():
+		return Vector2.ZERO
+	return (points[0] + points[1]) * 0.5 if points.size() == 2 else points[0]
+
+
+## De la pantalla al cielo.
+func _to_viewport(at: Vector2) -> Vector2:
+	return _viewport.get_global_transform().affine_inverse() * at
+
+
+## 1 si la rueda va hacia arriba (acercar), −1 hacia abajo (alejar), 0 si es otro botón.
+func _wheel_step(click: InputEventMouseButton) -> int:
+	if click.button_index == MOUSE_BUTTON_WHEEL_UP:
+		return 1
+	if click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		return -1
+	return 0
+
+
+## El paso siguiente (1) o anterior (−1) al zoom de ahora; si quedó entre dos (pellizco a medias), el de ese lado.
+func _next_step(direction: int) -> float:
+	if direction > 0:
+		for step: float in ZOOM_STEPS:
+			if step > _zoom + 0.001:
+				return step
+		return ZOOM_MAX
+	for index: int in range(ZOOM_STEPS.size() - 1, -1, -1):
+		if ZOOM_STEPS[index] < _zoom - 0.001:
+			return ZOOM_STEPS[index]
+	return ZOOM_MIN
+
+
+func _nearest_step(value: float) -> float:
+	var best: float = ZOOM_STEPS[0]
+	for step: float in ZOOM_STEPS:
+		if absf(step - value) < absf(best - value):
+			best = step
+	return best
+
+
+## Los botones agrandan o alejan dejando quieto el centro del cielo.
+func _on_zoom_button(direction: int) -> void:
+	if _dragged:
+		return
+	Audio.play_sfx("mode")
+	_zoom_at(_viewport.size * 0.5, _next_step(direction))
+
+
+## Cambia el zoom dejando quieto el punto `at` (en coordenadas del cielo): lo que estaba bajo los dedos o el puntero
+## sigue ahí (salvo que el árbol llegue al borde).
+func _zoom_at(at: Vector2, value: float) -> void:
+	var half: Vector2 = _viewport.size * 0.5
+	var spot: Vector2 = (at - half - _pan) / _zoom
+	_zoom = clampf(value, ZOOM_MIN, ZOOM_MAX)
+	_pan = at - half - spot * _zoom
+	_place_canvas()
+
+
+## Cuánto está agrandado el árbol (1 = como se diseñó).
+func zoom() -> float:
+	return _zoom
+
+
+## Pone el Corazón en el centro, corrido por el arrastre y agrandado por el zoom, sin dejar que el árbol se pierda de
+## vista.
 func _place_canvas() -> void:
 	if _viewport == null or _stars.is_empty():
 		return
@@ -303,10 +474,14 @@ func _place_canvas() -> void:
 		var rect: Rect2 = Rect2(star.position, star.custom_minimum_size)
 		bounds = rect if bounds.size == Vector2.ZERO else bounds.merge(rect)
 	bounds = bounds.grow(PAN_MARGIN)
+	bounds = Rect2(bounds.position * _zoom, bounds.size * _zoom)
 	var half: Vector2 = _viewport.size * 0.5
 	_pan.x = clampf(_pan.x, minf(0.0, half.x - bounds.end.x), maxf(0.0, -half.x - bounds.position.x))
 	_pan.y = clampf(_pan.y, minf(0.0, half.y - bounds.end.y), maxf(0.0, -half.y - bounds.position.y))
 	_canvas.position = (half + _pan).round()
+	_canvas.scale = Vector2.ONE * _zoom
+	_zoom_in_button.disabled = _zoom >= ZOOM_MAX - 0.001
+	_zoom_out_button.disabled = _zoom <= ZOOM_MIN + 0.001
 
 
 # --- Mostrar ----------------------------------------------------------------------

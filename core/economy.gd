@@ -37,6 +37,8 @@ signal offline_progress(report: Dictionary)
 signal tree_changed
 ## Se consiguieron logros (todos los de esta tanda juntos). Quedan además en pending_achievements.
 signal achievements_unlocked(ids: Array)
+## Cambiaron las misiones del día (día nuevo, una cumplida o reclamada).
+signal missions_changed
 
 enum BuyMode { X1, X10, MAX }
 
@@ -44,6 +46,8 @@ const EconomyMath := preload("res://core/economy_math.gd")
 const RelicTree := preload("res://core/relic_tree.gd")
 const TapLimiter := preload("res://core/tap_limiter.gd")
 const Achievements := preload("res://core/achievements.gd")
+const DailyMissions := preload("res://core/daily_missions.gd")
+const Legend := preload("res://core/legend.gd")
 ## Cada cuánto se miran los logros mientras se juega (s).
 const ACHIEVEMENT_CHECK_SECONDS: float = 0.5
 ## Ventana en la que se mide el ritmo de golpes sostenido (s).
@@ -122,6 +126,15 @@ var _tap_limiter: TapLimiter = TapLimiter.new()
 var achievements: Achievements = null
 ## Logros conseguidos que la pantalla todavía no mostró. No se guarda.
 var pending_achievements: Array[String] = []
+## Misiones diarias; null si el balance no tiene "missions" (o no hay logros ni árbol: miran sus contadores y pagan
+## en fragmentos).
+var missions: DailyMissions = null
+## Puntos de Leyenda (el puntaje del ranking); null si el balance no tiene "legend".
+var legend: Legend = null
+## El día de hoy (días desde 1970, hora del aparato), para las misiones. Los tests lo reemplazan.
+var today: Callable = func() -> int: return DailyMissions.day_number(Time.get_date_dict_from_system())
+## Cuántas misiones se podían reclamar en el último vistazo (para avisar solo cuando cambia).
+var _claimable_seen: int = -1
 ## Hora local (0 a 23), para los logros que la miran. Los tests la reemplazan.
 var hour_of_day: Callable = func() -> int: return int(Time.get_datetime_dict_from_system()["hour"])
 ## Golpes de la bajada en curso.
@@ -237,6 +250,12 @@ func load_balance_file(path: String) -> bool:
 		if not (list is Dictionary):
 			return _fail("no se pudieron leer los logros de %s" % achievements_file)
 		(parsed as Dictionary)["achievements"] = list
+	var missions_file: String = str((parsed as Dictionary).get("missions_file", ""))
+	if missions_file != "":
+		var pool: Variant = JSON.parse_string(FileAccess.get_file_as_string(missions_file)) if FileAccess.file_exists(missions_file) else null
+		if not (pool is Dictionary):
+			return _fail("no se pudieron leer las misiones de %s" % missions_file)
+		(parsed as Dictionary)["missions"] = pool
 	return load_balance(parsed)
 
 
@@ -327,10 +346,22 @@ func load_balance(balance: Dictionary) -> bool:
 		parsed_achievements = Achievements.new()
 		if not (balance["achievements"] is Dictionary) or not parsed_achievements.load_data(balance["achievements"]):
 			return _fail("achievements: %s" % parsed_achievements.last_error)
+	var parsed_missions: DailyMissions = null
+	if balance.has("missions") and parsed_achievements != null and parsed_tree != null:
+		parsed_missions = DailyMissions.new()
+		if not (balance["missions"] is Dictionary) or not parsed_missions.load_data(balance["missions"]):
+			return _fail("missions: %s" % parsed_missions.last_error)
+	var parsed_legend: Legend = null
+	if balance.has("legend"):
+		parsed_legend = Legend.new()
+		if not (balance["legend"] is Dictionary) or not parsed_legend.load_data(balance["legend"]):
+			return _fail("legend: %s" % parsed_legend.last_error)
 
 	last_error = ""
 	relic_tree = parsed_tree
 	achievements = parsed_achievements
+	missions = parsed_missions
+	legend = parsed_legend
 	_tap_limiter.configure(parsed_tap)
 	_cost_growth = growth
 	_generators = parsed_generators
@@ -749,6 +780,7 @@ func can_buy_star(id: String) -> bool:
 func buy_star(id: String) -> bool:
 	if relic_tree == null or not relic_tree.buy(id, available_relics(), record_depth_now(), resets):
 		return false
+	count("stars_bought")
 	# Recién vuelto: las estrellas que arrastran y las piedras anotadas valen ya para esta bajada.
 	if at_surface:
 		relic_tree.apply_keystones()
@@ -899,6 +931,9 @@ func check_achievements() -> Array[String]:
 		_record_max("max_" + str(_generators[index]["id"]), owned[index])
 	if _descent_hits == 0 and run_gold > 0.0 and biome_index() >= 1:
 		_record_max("no_hit_rock", 1.0)
+	_record_max("max_pick", pick_level)
+	_record_max("max_ability", ability_level)
+	update_missions()
 	var new_ones: Array[String] = achievements.check(_stat_values())
 	if not new_ones.is_empty():
 		_reward(new_ones)
@@ -918,6 +953,69 @@ func dismiss_achievements() -> void:
 	pending_achievements.clear()
 
 
+# --- Misiones diarias y Puntos de Leyenda -------------------------------------
+
+func has_missions() -> bool:
+	return missions != null
+
+
+## Los contadores y datos que miran las misiones (los mismos de los logros).
+func mission_values() -> Dictionary:
+	if achievements == null:
+		return {}
+	var values: Dictionary = achievements.counters()
+	values.merge(_stat_values(), true)
+	return values
+
+
+## Arma las misiones si cambió el día y avisa si hay alguna nueva para reclamar. Lo llama check_achievements.
+func update_missions() -> void:
+	if missions == null:
+		return
+	var values: Dictionary = mission_values()
+	var new_day: bool = missions.update(int(today.call()), values)
+	var claimable: int = missions.claimable(values)
+	if new_day or claimable != _claimable_seen:
+		_claimable_seen = claimable
+		missions_changed.emit()
+
+
+## La misión `index` de hoy: {id, stat, target, text, progress, done, claimed}.
+func mission(index: int) -> Dictionary:
+	return {} if missions == null else missions.mission(index, mission_values())
+
+
+func missions_claimable() -> int:
+	return 0 if missions == null else missions.claimable(mission_values())
+
+
+## Reclama una misión cumplida: paga sus fragmentos (y el bonus si era la última del día). Devuelve los fragmentos.
+func claim_mission(index: int) -> int:
+	if missions == null:
+		return 0
+	var values: Dictionary = mission_values()
+	var gained: int = missions.claim(index, values)
+	if gained <= 0:
+		return 0
+	count("missions_done")
+	_record_max("daily_streak", missions.best_streak)
+	add_fragments(gained)
+	_claimable_seen = missions.claimable(values)
+	missions_changed.emit()
+	return gained
+
+
+func has_legend() -> bool:
+	return legend != null
+
+
+## Puntos de Leyenda: profundidad récord, reliquias ganadas en total y logros. Nunca bajan.
+func legend_points() -> int:
+	if legend == null:
+		return 0
+	return legend.points(record_depth_now(), relics, 0 if achievements == null else achievements.unlocked_count())
+
+
 func _reward(ids: Array[String]) -> void:
 	var total: int = 0
 	for id: String in ids:
@@ -935,6 +1033,7 @@ func _stat_values() -> Dictionary:
 		"return_depth": return_depth(),
 		"overshoot": depth() - return_depth(),
 		"relics_earned": relics,
+		"legend_points": legend_points(),
 	}
 	if relic_tree == null:
 		return values
@@ -1021,6 +1120,9 @@ func reset() -> void:
 	pending_achievements.clear()
 	if achievements != null:
 		achievements.clear()
+	if missions != null:
+		missions.clear()
+	_claimable_seen = -1
 	if relic_tree != null:
 		relic_tree.clear()
 	_reset_run()
@@ -1328,6 +1430,7 @@ func upgrade_pick() -> bool:
 		return false
 	gold -= cost
 	pick_level += 1
+	count("pick_ups")
 	at_surface = false
 	pick_upgraded.emit(pick_level)
 	gold_changed.emit(gold)
@@ -1361,6 +1464,7 @@ func buy_generator(index: int, mode: int) -> int:
 	gold -= offer["cost"]
 	var before: int = owned[index]
 	owned[index] += count
+	self.count("bought", count)
 	generator_bought.emit(index, count)
 	for threshold: int in _milestones:
 		if before < threshold and owned[index] >= threshold:
@@ -1398,6 +1502,8 @@ func to_dict() -> Dictionary:
 	if achievements != null:
 		data["achievements"] = achievements.to_dict()
 		data["descent_hits"] = _descent_hits
+	if missions != null:
+		data["missions"] = missions.to_dict()
 	return data
 
 
@@ -1425,6 +1531,10 @@ func from_dict(data: Dictionary) -> void:
 	if achievements != null:
 		var saved_achievements: Variant = data.get("achievements")
 		achievements.from_dict(saved_achievements if saved_achievements is Dictionary else {})
+	if missions != null:
+		var saved_missions: Variant = data.get("missions")
+		missions.from_dict(saved_missions if saved_missions is Dictionary else {})
+	_claimable_seen = -1
 	gold = maxf(_number(data.get("gold"), 0.0), 0.0)
 	# Lo ganado nunca puede ser menos que lo que tenés: cubre saves anteriores a la
 	# profundidad (sin run_gold) y datos editados a mano. Con árbol sí puede: el oro con el que arranca una bajada

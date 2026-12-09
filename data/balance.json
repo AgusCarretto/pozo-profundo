@@ -2,6 +2,21 @@
 	"cost_growth": 1.15,
 	"tree_file": "res://data/arbol.json",
 	"achievements_file": "res://data/logros.json",
+	"missions_file": "res://data/misiones.json",
+	"legend": {
+		"per_meter": 1,
+		"per_relic": 10,
+		"per_achievement": 20,
+		"ranks": [
+			{ "min": 0, "name": "Aprendiz" },
+			{ "min": 400, "name": "Picador" },
+			{ "min": 800, "name": "Minero" },
+			{ "min": 1400, "name": "Capataz" },
+			{ "min": 2200, "name": "Maestro de vetas" },
+			{ "min": 3500, "name": "Señor del Abismo" },
+			{ "min": 5500, "name": "Leyenda" }
+		]
+	},
 	"tap": { "max_hits": 20, "window_seconds": 1 },
 	"generators": [
 		{ "id": "miner", "name": "Minero", "base_rate": 1, "base_cost": 25 },

@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Pozo Profundo"
-config/version="0.7.4"
+config/version="0.8.0"
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.102, 0.071, 0.055, 1)
@@ -25,6 +25,7 @@ Settings="*res://core/settings.gd"
 Audio="*res://core/audio.gd"
 Economy="*res://core/economy.gd"
 Analytics="*res://core/analytics.gd"
+Leaderboard="*res://core/leaderboard.gd"
 
 [debug]
 
